@@ -95,7 +95,8 @@ hydrate_city() {
   sqlite3 "$db" "PRAGMA wal_checkpoint(TRUNCATE);" >/dev/null || return 1 # fold the WAL in
 
   local tgz="$site/hydrate.tgz"
-  tar -czf "$tgz" -C "$data" "$(basename "$db")" || return 1
+  # COPYFILE_DISABLE: no "._x.db" metadata entries, which Linux unpacks as real files
+  COPYFILE_DISABLE=1 tar -czf "$tgz" -C "$data" "$(basename "$db")" || return 1
   npx -y wrangler kv key put --remote --namespace-id "$KV_NAMESPACE" \
     "$key/hydrate.tgz" --path "$tgz" >/dev/null || return 1
   log "[$key] uploaded $key/hydrate.tgz ($(($(stat -f %z "$tgz") / 1024)) KB)"

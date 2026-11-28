@@ -2,8 +2,10 @@
 with a fake KV and fake build/playlist steps (no network, no deploy)."""
 
 import importlib.util
+import io
 import json
 import sqlite3
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -148,7 +150,14 @@ class RunnerTest(unittest.TestCase):
         mac = self.tmp / "mac"
         mac.mkdir()
         sqlite3.connect(mac / "musiclist.db").close()
-        kv = FakeKV({**self.seeded(), "sf/hydrate.tgz": cw.pack(mac)})
+        (mac / "._musiclist.db").write_bytes(
+            b"Mac OS X"
+        )  # what a Mac tar adds; sorts first
+        buf = io.BytesIO()  # packed like mac_hydrate.sh's tar, not cw.pack
+        with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+            for f in sorted(mac.iterdir()):
+                tar.add(f, arcname=f.name)
+        kv = FakeKV({**self.seeded(), "sf/hydrate.tgz": buf.getvalue()})
         steps = FakeSteps(self.repo)
         lines, result = self.refresh(kv, steps)
         build = steps.cmds[0]
