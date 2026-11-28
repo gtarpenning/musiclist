@@ -224,7 +224,9 @@ def refresh_city(key: str, kv, run=run, checkout=checkout, python_env=python_env
         if mac:
             shutil.rmtree(WORK / f"{key}-mac", ignore_errors=True)
             unpack(mac, WORK / f"{key}-mac")
-            mac_db = next((WORK / f"{key}-mac").glob("*.db"), None)
+            # skip "._x.db": macOS tar can add these metadata files beside the real one
+            dbs = sorted((WORK / f"{key}-mac").glob("*.db"))
+            mac_db = next((p for p in dbs if not p.name.startswith("._")), None)
     except Exception as e:
         return lines, f"RESULT: FAIL: couldn't read saved data from Cloudflare KV ({e})"
     if not state:
@@ -288,7 +290,7 @@ def refresh_city(key: str, kv, run=run, checkout=checkout, python_env=python_env
             lines.append(
                 f"{key}: deployed, https://{city['project']}.pages.dev serves this build"
             )
-        if last.get("shows") and shows < DROP_WARN * last["shows"]:
+        if m and last.get("shows") and shows < DROP_WARN * last["shows"]:
             warns.append(f"shows fell from {last['shows']} to {shows}")
         if not code:
             (home / "last-run.json").write_text(
