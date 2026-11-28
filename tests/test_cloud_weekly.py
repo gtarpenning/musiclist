@@ -44,13 +44,21 @@ class FakeKV:
 class FakeSteps:
     """Stands in for build.py and playlist.py; records what ran."""
 
-    def __init__(self, repo, shows=500, build_exit=0, rotate=False, stale=()):
-        self.repo, self.shows, self.build_exit = repo, shows, build_exit
-        self.rotate, self.stale, self.ran = rotate, stale, []
+    def __init__(
+        self, repo, shows=500, build_exit=0, rotate=False, stale=(), quota=False
+    ):
+        self.repo, self.shows, self.build_exit, self.quota = (
+            repo,
+            shows,
+            build_exit,
+            quota,
+        )
+        self.rotate, self.stale, self.ran, self.cmds = rotate, stale, [], []
 
     def __call__(self, cmd, log, env=None, cwd=None):
         script = Path(str(cmd[1])).name
         self.ran.append(script)
+        self.cmds.append([str(c) for c in cmd])
         if script == "build.py":
             dist = self.repo / "site" / "dist"
             dist.mkdir(parents=True, exist_ok=True)
@@ -64,14 +72,23 @@ class FakeSteps:
                 "create table if not exists t (x)"
             ).connection.commit()
             out = f"{self.shows} upcoming shows, 30/32 venues refreshed\n"
+            if "--hydrate" in self.cmds[-1]:
+                out = "filled in 1 venues from the other scrape: The Fillmore\n" + out
             if self.build_exit:
                 out += "NOT deploying: scrape looks broken\n"
             return self.build_exit, out
         if self.rotate:
             Path(env["SPOTIFY_TOKEN_FILE"]).write_text('{"refresh_token": "new"}')
+        quota = (
+            "Spotify API quota exceeded: stopping after 3 searches\n"
+            if self.quota
+            else ""
+        )
         return (
             0,
-            "playlist 'SF Music Calendar': 140 songs for 300 artists over 28 days\n",
+            quota
+            + "playlist 'SF Music Calendar': 140 songs for 300 artists over 28 days "
+            "(3 new searches, 120 ranked by Deezer fans) -> https://open.spotify.com/x\n",
         )
 
 
@@ -90,7 +107,9 @@ class RunnerTest(unittest.TestCase):
             run=steps,
             checkout=lambda city, log: self.repo,
             python_env=lambda repo, log: Path("python"),
-            wait_until_live=lambda project, generated: live,
+            wait_until_live=lambda project, generated: (
+                None if live else "it serves the old build"
+            ),
         )
 
     def seeded(self, shows=None):
@@ -110,6 +129,10 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(steps.ran, ["build.py", "playlist.py"])
         self.assertIn("sf: 500 shows (last week 480), 30/32 venues refreshed", lines)
         self.assertIn("sf: stale (kept last good scrape): B", lines)
+        self.assertIn(
+            "sf: playlist 140 songs for 300 artists (3 new searches, 120 ranked by Deezer fans)",
+            lines,
+        )
         self.assertEqual(kv.puts, ["sf/state.tgz"])
         restored = self.tmp / "restored"
         cw.unpack(kv.data["sf/state.tgz"], restored)
@@ -120,6 +143,47 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(
             json.loads((restored / "last-run.json").read_text())["shows"], 500
         )
+
+    def test_the_macs_scrape_is_handed_to_the_build_but_never_written_back(self):
+        mac = self.tmp / "mac"
+        mac.mkdir()
+        sqlite3.connect(mac / "musiclist.db").close()
+        kv = FakeKV({**self.seeded(), "sf/hydrate.tgz": cw.pack(mac)})
+        steps = FakeSteps(self.repo)
+        lines, result = self.refresh(kv, steps)
+        build = steps.cmds[0]
+        self.assertEqual(Path(build[build.index("--hydrate") + 1]).name, "musiclist.db")
+        self.assertIn(
+            "sf: filled in 1 venues from the other scrape: The Fillmore (the Mac)",
+            lines,
+        )
+        self.assertNotIn("sf/hydrate.tgz", kv.puts)
+        self.assertEqual(result, "RESULT: OK")
+
+    def test_spotify_quota_running_out_warns(self):
+        _, result = self.refresh(
+            FakeKV(self.seeded()), FakeSteps(self.repo, quota=True)
+        )
+        self.assertEqual(
+            result, "RESULT: WARN: Spotify's quota ran out, so new artists wait a week"
+        )
+
+    def test_live_check_says_what_it_saw(self):
+        forbidden = cw.urllib.error.HTTPError("u", 403, "Forbidden", None, None)
+        with patch.object(cw, "live_generated", side_effect=[forbidden, "new"]):
+            self.assertIsNone(cw.wait_until_live("p", "new", tries=2, pause=0))
+        with patch.object(cw, "live_generated", side_effect=[forbidden, "old"]):
+            self.assertEqual(
+                cw.wait_until_live("p", "new", tries=2, pause=0),
+                "it serves the old build",
+            )
+        with patch.object(cw, "live_generated", side_effect=forbidden):
+            self.assertIn("403", cw.wait_until_live("p", "new", tries=1, pause=0))
+
+    def test_no_mac_scrape_builds_without_it(self):
+        steps = FakeSteps(self.repo)
+        self.refresh(FakeKV(self.seeded()), steps)
+        self.assertNotIn("--hydrate", steps.cmds[0])
 
     def test_rotated_login_is_pushed_back(self):
         kv = FakeKV(self.seeded())
