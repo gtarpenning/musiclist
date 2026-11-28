@@ -22,7 +22,9 @@ from scrapers.dice import DiceScraper
 from scrapers.gray_area import GrayAreaScraper
 from scrapers.jsonld import JsonLdScraper
 from scrapers.seetickets import SeeTicketsScraper
+from scrapers.squarespace import SquarespaceScraper
 from scrapers.ticketweb import TicketWebScraper
+from scrapers.yoshis import YoshisScraper, recase
 from storage.database import Database
 
 
@@ -339,6 +341,98 @@ class GrayAreaTest(unittest.TestCase):
         self.assertEqual(events[1].artists, ["CONCERT", "GUEST"])
         self.assertEqual(events[1].cost, "Sold Out")
         self.assertEqual(events[0].url, "https://grayarea.org/event/one/")
+
+
+class SquarespaceTest(unittest.TestCase):
+    def test_upcoming_items(self):
+        s = SquarespaceScraper(venue("Sound Room", "https://www.soundroom.org"))
+        items = [
+            {
+                # 2026-11-29 00:00 UTC = 4pm in Oakland
+                "title": "Jules Leyhe &amp; The Family Jules  ",
+                "startDate": 1795910400000,
+                "fullUrl": "/events/jules",
+                "excerpt": "<p>$25 at the door</p>",
+            },
+            {
+                "title": "** Private Event **",
+                "startDate": 1795910400000,
+                "fullUrl": "/p",
+            },
+            {"title": "No Date"},
+        ]
+        events = [e for e in s.parse_items(items) if e]
+        self.assertEqual(len(events), 1)
+        e = events[0]
+        self.assertEqual(e.artists, ["Jules Leyhe & The Family Jules"])
+        self.assertEqual((e.date, e.time), (date(2026, 11, 28), time(16, 0)))
+        self.assertEqual(e.url, "https://www.soundroom.org/events/jules")
+        self.assertEqual(e.cost, "$25")
+
+
+YOSHIS_LIST = """
+<ul class="eventListings">
+  <li><div class="desc"><p class="date">December 4, 2026</p>
+    <h2><a href="https://yoshis.com/events/sold-out/run-1/detail">MELBA'S KITCHEN </a></h2></div></li>
+  <li><div class="desc"><p class="date">December 4, 2026</p>
+    <h2><a href="https://yoshis.com/events/sold-out/run-1/detail">MELBA'S KITCHEN </a></h2></div></li>
+  <li><div class="desc"><p class="date">December 5, 2026</p>
+    <h2><a href="https://yoshis.com/events/sold-out/run-1/detail">MELBA'S KITCHEN </a></h2></div></li>
+  <li><div class="desc"><p class="date">December 24, 2026</p>
+    <h2><a href="/events/buy-tickets/one/detail">Already Mixed Case</a></h2></div></li>
+</ul>
+"""
+YOSHIS_RUN = """
+<p class="bigdate">Sign Up for Yoshi's Weekly Mailing List</p>
+<ul class="event-full-list">
+  <li class="event-indv"><h3> December 4, 2026</h3><p class="topline">Doors: 9:15 PM / Show: 9:30 PM</p>
+    <p class="price"><b>$79</b></p></li>
+  <li class="event-indv"><h3> December 4, 2026</h3><p class="topline">Doors: 7:00 PM / Show: 7:30 PM</p>
+    <p class="price"><b>$79 - $134</b></p></li>
+  <li class="event-indv"><h3> December 5, 2026</h3><p class="topline">Doors: 7:30 PM / Show: 8:00 PM</p>
+    <p class="price"><b>$54</b></p></li>
+</ul>
+"""
+YOSHIS_ONE = """
+<p class="bigdate">Sign Up for Yoshi's Weekly Mailing List</p>
+<div class="event-meat"><p class="bigdate"> Thu December 24, 2026</p>
+  <h2 class="bigtime">Doors: 7:00 PM &nbsp; Show: 7:30 PM</h2></div>
+<div class="buy-tix"><p><a class="btn" href="https://www.etix.com/x">Buy Tickets</a></p><p>$30 - $49</p></div>
+"""
+
+
+class YoshisTest(unittest.TestCase):
+    def test_nights_get_their_first_set_and_its_price(self):
+        s = YoshisScraper(venue("Yoshi's", "https://yoshis.com"))
+        pages = {
+            None: YOSHIS_LIST,
+            "https://yoshis.com/events/sold-out/run-1/detail": YOSHIS_RUN,
+            "https://yoshis.com/events/buy-tickets/one/detail": YOSHIS_ONE,
+        }
+        with patch.object(
+            YoshisScraper, "fetch_page", lambda self, url=None: pages[url]
+        ):
+            events = s.scrape()
+        self.assertEqual(
+            [(e.date, e.time, e.cost, e.artists) for e in events],
+            [
+                (date(2026, 12, 4), time(19, 30), "$79 - $134", ["Melba's Kitchen"]),
+                (date(2026, 12, 5), time(20, 0), "$54", ["Melba's Kitchen"]),
+                (date(2026, 12, 24), time(19, 30), "$30 - $49", ["Already Mixed Case"]),
+            ],
+        )
+
+    def test_recase(self):
+        cases = {
+            "SHEILA E.": "Sheila E.",
+            "RAQUEL JETÉ": "Raquel Jeté",
+            "ANDY MCKEE": "Andy McKee",
+            "JEAN-LUC O'BRIEN": "Jean-Luc O'Brien",
+            "DJ QUIK WITH BAND": "DJ Quik with Band",
+            "The Cookers": "The Cookers",
+        }
+        for listed, want in cases.items():
+            self.assertEqual(recase(listed), want, listed)
 
 
 class DatabaseBehaviourTest(unittest.TestCase):
