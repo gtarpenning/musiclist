@@ -112,6 +112,20 @@ def prices_from_19hz():
         return []
 
 
+def playlist_link():
+    """The weekly Spotify playlist (site/playlist.py), once its id is in playlist.json."""
+    try:
+        cfg = json.loads((SITE / "playlist.json").read_text())
+    except FileNotFoundError:
+        return None
+    if not cfg.get("id"):
+        return None
+    return {
+        "name": cfg["name"],
+        "url": f"https://open.spotify.com/playlist/{cfg['id']}",
+    }
+
+
 def export(configs, db: Database, results, listings=()) -> dict:
     names = [c["name"] for c in configs]
     index = {name: i for i, name in enumerate(names)}
@@ -148,6 +162,7 @@ def export(configs, db: Database, results, listings=()) -> dict:
 
     return {
         "generated": datetime.now().astimezone().isoformat(timespec="minutes"),
+        "playlist": playlist_link(),
         "venues": venues,
         "events": [
             {
