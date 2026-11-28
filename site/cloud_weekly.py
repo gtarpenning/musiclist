@@ -59,7 +59,13 @@ CITIES = {
         "project": "boston-music-calendar",
     },
 }
-KEEP = ("*.db", "spotify-tracks.json", "spotify-playlist.json", "last-run.json")
+KEEP = (
+    "*.db",
+    "spotify-tracks.json",
+    "spotify-playlist.json",
+    "artist-genres.json",
+    "last-run.json",
+)
 LOGIN_KEY = "spotify-login"
 DROP_WARN = 0.7  # warn when a week has fewer than this share of last week's shows
 TZ = "America/Los_Angeles"  # what "today" meant when this ran on the Mac

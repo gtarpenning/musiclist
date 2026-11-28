@@ -9,7 +9,8 @@ It is used two ways:
   scrapable site of their own (The Great Northern, Monarch).
 - fill_prices() adds prices to shows our own scrapers found without one.
   Tixr-ticketed venues such as Public Works answer scripts with a captcha;
-  19hz lists the same shows with prices.
+  19hz lists the same shows with prices. site/genres.py reads the same
+  shows' tags ("House, Tech House") through match_listings().
 
 It's a volunteer-run site, so a process fetches the page once (see
 NineteenHzScraper.fetch_page) however many venues and fills read it.
@@ -21,7 +22,7 @@ import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, time, timedelta
-from typing import Iterable, List, Optional
+from typing import Callable, Iterable, Iterator, List, Optional, Tuple
 
 from bs4 import BeautifulSoup
 
@@ -60,6 +61,7 @@ class Listing:
     time: Optional[time]
     price: Optional[str]
     url: Optional[str]
+    tags: tuple = ()  # its genre tags, as written ("Tech House", "Hip-Hop")
 
 
 def fold(text: str) -> str:
@@ -109,6 +111,10 @@ def parse_listings(html: str, scraper: BaseScraper) -> List[Listing]:
 
         price_text = scraper.clean_text(cells[3].get_text(" "))
         price = price_text.split("|")[0].strip() or None
+        tags = tuple(
+            t.strip() for t in scraper.clean_text(cells[2].get_text(" ")).split(",")
+        )
+        tags = tuple(t for t in tags if t)
         hours = re.search(r"\(([^)]*)\)", when)
         start = scraper.parse_time_ampm(hours.group(1).split("-")[0]) if hours else None
         href = (
@@ -136,10 +142,13 @@ def parse_listings(html: str, scraper: BaseScraper) -> List[Listing]:
                     start,
                     price,
                     href,
+                    tags,
                 )
             )
         elif weekly is not None:
-            listings.append(Listing(title, venue, None, weekly, start, price, href))
+            listings.append(
+                Listing(title, venue, None, weekly, start, price, href, tags)
+            )
     return listings
 
 
@@ -181,7 +190,22 @@ def fetch_listings() -> List[Listing]:
 
 
 def fill_prices(events: Iterable[Event], listings: List[Listing]) -> int:
-    """Set `cost` on events that have none, from matching 19hz listings. Returns how many were filled.
+    """Set `cost` on events that have none, from matching 19hz listings. Returns how many were filled."""
+    filled = 0
+    for event, listing in match_listings(
+        events, [l for l in listings if l.price], lambda e: not e.cost
+    ):
+        event.cost = listing.price
+        filled += 1
+    return filled
+
+
+def match_listings(
+    events: Iterable[Event],
+    listings: List[Listing],
+    wanted: Callable[[Event], bool] = lambda e: True,
+) -> Iterator[Tuple[Event, Listing]]:
+    """(event, listing) for each `wanted` event that one of `listings` is the same show as.
 
     A listing matches an event at the same venue on the same date (a listing
     starting before 6am may also be the previous night's show) when their
@@ -192,8 +216,7 @@ def fill_prices(events: Iterable[Event], listings: List[Listing]) -> int:
     per_night = Counter((e.venue, e.date) for e in events)
     by_venue = defaultdict(list)
     for listing in listings:
-        if listing.price:
-            by_venue[venue_key(listing.venue)].append(listing)
+        by_venue[venue_key(listing.venue)].append(listing)
 
     def candidates(event: Event) -> List[Listing]:
         ours = venue_key(event.venue)
@@ -203,9 +226,8 @@ def fill_prices(events: Iterable[Event], listings: List[Listing]) -> int:
                 found += group
         return found
 
-    filled = 0
     for event in events:
-        if event.cost:
+        if not wanted(event):
             continue
         pool = candidates(event)
         if not pool:
@@ -220,7 +242,6 @@ def fill_prices(events: Iterable[Event], listings: List[Listing]) -> int:
         ]
         ours = title_tokens(" ".join(event.artists))
 
-        match = None
         scored = sorted(
             (
                 (len(ours & title_tokens(l.title)), i)
@@ -233,10 +254,6 @@ def fill_prices(events: Iterable[Event], listings: List[Listing]) -> int:
             and scored[0][0] > 0
             and (len(scored) == 1 or scored[1][0] < scored[0][0])
         ):
-            match = (dated + weekly)[scored[0][1]]
+            yield event, (dated + weekly)[scored[0][1]]
         elif len(dated) == 1 and per_night[(event.venue, event.date)] == 1:
-            match = dated[0]
-        if match:
-            event.cost = match.price
-            filled += 1
-    return filled
+            yield event, dated[0]
