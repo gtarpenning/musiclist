@@ -34,7 +34,7 @@ Data (events, pins, stars, page cache) lives in `~/.musiclist`; set
 
 ## Venues
 
-32 venues (29 in San Francisco, 3 in the East Bay), most read through the ticketing
+34 venues (29 in San Francisco, 5 in the East Bay), most read through the ticketing
 platform the venue's own site uses:
 
 | Platform | Venues |
@@ -44,19 +44,25 @@ platform the venue's own site uses:
 | schema.org JSON-LD | The Fillmore, The Masonic, The Midway |
 | DICE widget | Kilowatt, The Knockout, Halcyon |
 | Another Planet | Bill Graham Civic, Fox Theater (Oakland), Greek Theatre (Berkeley) |
-| Venue sites | Café du Nord, Swedish American Hall, The Warfield, The Regency Ballroom, Bottom of the Hill, Public Works, 1015 Folsom, DNA Lounge, Audio, Boom Boom Room, Gray Area |
+| Squarespace JSON | Sound Room (Oakland) |
+| Venue sites | Café du Nord, Swedish American Hall, The Warfield, The Regency Ballroom, Bottom of the Hill, Public Works, 1015 Folsom, DNA Lounge, Audio, Boom Boom Room, Gray Area, Yoshi's (Oakland) |
 | [19hz.info](https://19hz.info/eventlisting_BayArea.php) | The Great Northern, Monarch (no scrapable calendar of their own) |
 
 The website also takes prices from 19hz.info for shows whose venue page lists none
 (Public Works sells through Tixr, which blocks scripts; DNA Lounge and The Independent
 keep prices on their ticketing sites).
 
+Not covered: SFJAZZ, the SF Symphony and Freight & Salvage sit behind bot checks
+(Cloudflare, Queue-it) that a scraper shouldn't try to get past. Black Cat, Mr. Tipple's
+and the California Jazz Conservatory turn away scripted requests too. Keys Jazz Bistro
+lists dates but no show times, and Club Deluxe has no calendar a script can read.
+
 ## Website
 
 The same listings as a static page: **https://sf-music-calendar.pages.dev**. Search, a
 when filter (tonight, weekend, or a day picked from a calendar), a city picker (SF by
 default; tick Oakland or Berkeley to add them), a venue-type filter (bars, clubs, small,
-mid-size and large venues, other) and a venue picker. The filters live in the URL, so a
+mid-size and large venues, other), a genre filter and a venue picker. The filters live in the URL, so a
 view can be bookmarked or shared.
 
 A LaunchAgent on the Mac rebuilds and redeploys it every Sunday at 9:00:

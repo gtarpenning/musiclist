@@ -1,7 +1,7 @@
 # LLM Context - SF Music Calendar
 
 ## Project Overview
-Multi-venue music event scraper for San Francisco (plus a few East Bay venues). Scrapes 32 venues → SQLite → Rich terminal UI with date filtering, event pinning and venue starring. Pip package (`sf-music-calendar`) with a global `music` command.
+Multi-venue music event scraper for San Francisco (plus a few East Bay venues). Scrapes 34 venues → SQLite → Rich terminal UI with date filtering, event pinning and venue starring. Pip package (`sf-music-calendar`) with a global `music` command.
 
 ## Architecture
 

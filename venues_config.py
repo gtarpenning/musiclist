@@ -30,9 +30,11 @@ from scrapers import (
     RegencyBallroomScraper,
     RockhouseScraper,
     SeeTicketsScraper,
+    SquarespaceScraper,
     SwedishAmericanHallScraper,
     TicketWebScraper,
     WarfieldScraper,
+    YoshisScraper,
 )
 
 # Number of venues to scrape in parallel
@@ -311,6 +313,27 @@ VENUES_CONFIG = [
         "base_url": "https://theestorkclub.com",
         "calendar_path": "/calendar/",
         "scraper_class": SeeTicketsScraper,
+    },
+    # Jazz clubs. A venue's "genre" tags every show there (site/genres.py);
+    # Yoshi's has none because it books soul, funk and Latin acts as well.
+    {
+        "name": "Yoshi's",
+        "area": "Jack London Square",
+        "kind": "small",
+        "city": "Oakland",
+        "base_url": "https://yoshis.com",
+        "calendar_path": "/events",
+        "scraper_class": YoshisScraper,
+    },
+    {
+        "name": "Sound Room",
+        "area": "Uptown",
+        "kind": "small",
+        "city": "Oakland",
+        "genre": "jazz",
+        "base_url": "https://www.soundroom.org",
+        "calendar_path": "/events",
+        "scraper_class": SquarespaceScraper,
     },
     {
         "name": "Greek Theatre",
