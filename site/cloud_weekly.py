@@ -19,8 +19,11 @@ CLOUDFLARE_ACCOUNT_ID and MUSIC_STATE_KV (the KV namespace id) in the cloud
 environment; scheduled tasks can't carry variables themselves. Standard library
 only, so it runs before the city's own packages are installed.
 
-Known gap: a few venue sites refuse cloud IPs (Live Nation's 429s, Cloudflare
-403s). Those venues show as stale and keep their last good listings.
+A few venue sites refuse cloud IPs (Live Nation's 429s, Cloudflare 403s). The
+Mac scrapes every venue when it's awake (site/mac_hydrate.sh) and leaves that
+database in KV as <city>/hydrate.tgz; build.py takes those venues from it when
+it's newer. Without a recent Mac scrape they show as stale with their last
+good listings.
 """
 
 from __future__ import annotations
@@ -61,7 +64,12 @@ LOGIN_KEY = "spotify-login"
 DROP_WARN = 0.7  # warn when a week has fewer than this share of last week's shows
 TZ = "America/Los_Angeles"  # what "today" meant when this ran on the Mac
 SHOWS_RE = re.compile(r"(\d+) upcoming shows, (\d+)/(\d+) venues refreshed")
-PLAYLIST_RE = re.compile(r"playlist '.*?': (\d+) songs for (\d+) artists")
+FILLED_RE = re.compile(r"filled in \d+ venues from the other scrape: .*")
+PLAYLIST_RE = re.compile(
+    r"playlist '.*?': (\d+) songs for (\d+) artists(?: over \d+ days \((.*?)\))?"
+)
+# pages.dev (Cloudflare) answers urllib's default "Python-urllib" agent with a 403
+USER_AGENT = "music-calendars-weekly/1.0 (+https://github.com/gtarpenning/musiclist)"
 
 
 class KV:
@@ -170,22 +178,26 @@ def python_env(repo: Path, log: Path) -> Path:
 
 def live_generated(project: str) -> str | None:
     url = f"https://{project}.pages.dev/events.json?check={uuid.uuid4().hex}"
-    with urllib.request.urlopen(url, timeout=30) as r:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r).get("generated")
 
 
 def wait_until_live(
     project: str, generated: str, tries: int = 6, pause: float = 10
-) -> bool:
+) -> str | None:
+    """None once the live site serves `generated`, else what the last check got."""
     for attempt in range(tries):
         try:
-            if live_generated(project) == generated:
-                return True
-        except (urllib.error.URLError, ValueError, TimeoutError):
-            pass
+            seen = live_generated(project)
+            if seen == generated:
+                return None
+            last = f"it serves the {seen} build"
+        except (urllib.error.URLError, ValueError, TimeoutError) as e:
+            last = f"checking it failed: {e}"
         if attempt < tries - 1:
             time.sleep(pause)
-    return False
+    return last
 
 
 def refresh_city(key: str, kv, run=run, checkout=checkout, python_env=python_env,
@@ -205,8 +217,14 @@ def refresh_city(key: str, kv, run=run, checkout=checkout, python_env=python_env
     try:
         state = kv.get(f"{key}/state.tgz")
         login = kv.get(LOGIN_KEY)  # the other city may have rotated it minutes ago
+        mac = kv.get(f"{key}/hydrate.tgz")  # the Mac's latest scrape, if any
         if state:
             unpack(state, home)
+        mac_db = None
+        if mac:
+            shutil.rmtree(WORK / f"{key}-mac", ignore_errors=True)
+            unpack(mac, WORK / f"{key}-mac")
+            mac_db = next((WORK / f"{key}-mac").glob("*.db"), None)
     except Exception as e:
         return lines, f"RESULT: FAIL: couldn't read saved data from Cloudflare KV ({e})"
     if not state:
@@ -232,8 +250,9 @@ def refresh_city(key: str, kv, run=run, checkout=checkout, python_env=python_env
         }
 
         # 2. Build and deploy (build.py itself refuses to deploy a broken scrape).
+        build = [py, repo / "site" / "build.py", "--deploy"]
         code, out = run(
-            [py, repo / "site" / "build.py", "--deploy"], log, env=env, cwd=repo
+            build + (["--hydrate", mac_db] if mac_db else []), log, env=env, cwd=repo
         )
         m = SHOWS_RE.search(out)
         shows = int(m.group(1)) if m else 0
@@ -244,6 +263,9 @@ def refresh_city(key: str, kv, run=run, checkout=checkout, python_env=python_env
             lines.append(
                 f"{key}: {shows} shows{was}, {m.group(2)}/{m.group(3)} venues refreshed"
             )
+        filled = FILLED_RE.search(out)
+        if filled:
+            lines.append(f"{key}: {filled.group(0)} (the Mac)")
         stale = [v["name"] for v in data.get("venues", []) if v.get("stale")]
         if stale:
             lines.append(f"{key}: stale (kept last good scrape): {', '.join(stale)}")
@@ -258,9 +280,9 @@ def refresh_city(key: str, kv, run=run, checkout=checkout, python_env=python_env
                 f"{key}: build output ends:\n"
                 + "\n".join(out.strip().splitlines()[-12:])
             )
-        elif not wait_until_live(city["project"], data.get("generated")):
+        elif problem := wait_until_live(city["project"], data.get("generated")):
             fails.append(
-                f"deployed, but https://{city['project']}.pages.dev isn't serving this build"
+                f"deployed, but https://{city['project']}.pages.dev isn't serving this build ({problem})"
             )
         else:
             lines.append(
@@ -286,9 +308,12 @@ def refresh_city(key: str, kv, run=run, checkout=checkout, python_env=python_env
                     + "\n".join(pout.strip().splitlines()[-8:])
                 )
             else:
+                detail = f" ({pm.group(3)})" if pm.group(3) else ""
                 lines.append(
-                    f"{key}: playlist {pm.group(1)} songs for {pm.group(2)} artists"
+                    f"{key}: playlist {pm.group(1)} songs for {pm.group(2)} artists{detail}"
                 )
+                if "quota exceeded" in pout:
+                    warns.append("Spotify's quota ran out, so new artists wait a week")
     except Exception as e:
         fails.append(str(e))
     finally:
