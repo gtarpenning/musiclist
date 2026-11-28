@@ -258,14 +258,15 @@
   }
 
   // Every act gets a way into Spotify: the song the playlist matched, or else a search.
-  // A search wants one act's name, so asides like "(of Parliament)" go and a lineup
-  // listed as "A/ B + C" searches its first act. A long name left over is an event
-  // title, not an act (as in site/playlist.py's searchable()), so it gets no link.
+  // A search wants one act's name, so asides like "(of Parliament)" and "Early Show" go,
+  // and "A/ B + C" or "A feat B" searches its first act. A long name left over is an
+  // event title, not an act (as in site/playlist.py's searchable()), so it gets no link.
   function spotifyHtml(artist) {
     const t = tracks.get(artist);
     const act = artist
       .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
-      .split(/\s*\/\s+|\s+\/\s*|\s+\+\s+|\s+w\/\s+/i)[0]
+      .replace(/[\s–—-]*\b(?:early|late)\s+show\b.*$/i, "")
+      .split(/\s*\/\s+|\s+\/\s*|\s+\+\s+|\s+(?:w\/|feat\.?|ft\.|featuring)\s+/i)[0]
       .replace(/\s+/g, " ").trim();
     const words = act.split(" ").length;
     if (!t && (!act || act === "TBA" || act.length > 60 || words > 6)) return "";
