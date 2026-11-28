@@ -147,13 +147,33 @@ body { font-size: 15px; }
   align-items: baseline;
   padding: 11px 6px;
   border-bottom: 1px solid var(--tw-rule);
-  color: inherit; text-decoration: none;
+  position: relative; /* holds the headliner link's row-wide click area */
 }
-a.show:hover { background: var(--tw-hover); }
-a.show:focus-visible { outline: 1px solid var(--tw-ink); outline-offset: -1px; }
+.show.linked:hover { background: var(--tw-hover); }
+@supports selector(:has(a)) { /* focus outlines the row, not just the headliner's name */
+  .show:has(a.head:focus-visible) { outline: 1px solid var(--tw-ink); outline-offset: -1px; }
+  a.head:focus-visible { outline: none; }
+}
 
 .time { font-size: 13px; color: var(--tw-dim); white-space: nowrap; }
 .head { text-transform: uppercase; font-weight: 700; letter-spacing: 0.02em; overflow-wrap: anywhere; }
+a.head { color: inherit; text-decoration: none; }
+a.head::after { content: ""; position: absolute; inset: 0; } /* the whole row is the link */
+
+/* Preview button: a small glyph after the headliner. The padding and matching negative
+   margin give it a finger-sized hit area without moving the text around it. */
+.play {
+  position: relative; z-index: 1; /* above the row's link */
+  margin: -8px -6px -8px 2px; padding: 8px 6px;
+  border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 10px; line-height: 1; vertical-align: 1px;
+  color: var(--tw-muted);
+}
+.play:hover, .play:focus-visible, .play[data-state="playing"] { color: var(--tw-ink); }
+.play:focus-visible { outline: 1px solid var(--tw-ink); outline-offset: -4px; }
+/* Long prices are cut off; lift the price above the row link so its full-text tooltip
+   shows. app.js passes a click on it through to the link. */
+.linked .price { position: relative; z-index: 1; cursor: pointer; }
 .with { display: block; margin-top: 3px; font-size: 13px; color: var(--tw-muted); overflow-wrap: anywhere; }
 .where { font-size: 14px; }
 .price {
@@ -208,6 +228,7 @@ a.show:focus-visible { outline: 1px solid var(--tw-ink); outline-offset: -1px; }
   .price { order: 3; }
   .acts { order: 4; flex-basis: 100%; }
   .with { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .play { margin: -12px -14px -12px -2px; padding: 12px 14px; font-size: 12px; } /* finger-sized */
 }
 
 @media (max-width: 360px) {
