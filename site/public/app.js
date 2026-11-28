@@ -240,7 +240,8 @@
   // CORS headers (hence JSONP), and its clip links expire within minutes, so they are
   // looked up on click. With no clip, the button opens the track in Spotify instead.
 
-  const GLYPH = { idle: "▶︎", loading: "…", playing: "■" }; // ︎: text, not emoji
+  // The button is a disc whose icon site.css draws from data-state: a triangle (idle), a
+  // spinning dotted ring (loading), or a square with a progress ring (playing).
   const SILENCE =
     "data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
   const audio = new Audio();
@@ -254,7 +255,7 @@
     if (!tracks.has(artist)) return "";
     const s = stateOf(artist);
     return `<button type="button" class="play" data-artist="${esc(artist)}" data-state="${s}" ` +
-      `aria-label="${esc(playLabel(s, artist))}" title="Preview">${GLYPH[s]}</button>`;
+      `aria-label="${esc(playLabel(s, artist))}" title="Preview"><i></i></button>`;
   }
 
   // Every act gets a way into Spotify: the song the playlist matched, or else a search.
@@ -283,8 +284,8 @@
     for (const b of el.list.querySelectorAll("button.play")) {
       const s = stateOf(b.dataset.artist);
       b.dataset.state = s;
-      b.textContent = GLYPH[s];
       b.setAttribute("aria-label", playLabel(s, b.dataset.artist));
+      if (s !== "playing") b.style.removeProperty("--p");
     }
   }
 
@@ -336,6 +337,13 @@
       openSpotify(id);
     }
   }
+
+  // The playing disc's ring traces the clip (.play::before in site.css).
+  audio.addEventListener("timeupdate", () => {
+    if (preview?.state !== "playing" || !audio.duration) return;
+    const p = ((audio.currentTime / audio.duration) * 100).toFixed(1);
+    for (const b of el.list.querySelectorAll('button.play[data-state="playing"]')) b.style.setProperty("--p", p);
+  });
 
   audio.addEventListener("ended", () => {
     if (preview?.state !== "playing") return; // the silent unlock clip ending
