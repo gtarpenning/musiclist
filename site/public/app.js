@@ -271,12 +271,45 @@
       .replace(/\s+/g, " ").trim();
     const words = act.split(" ").length;
     if (!t && (!act || act === "TBA" || act.length > 60 || words > 6)) return "";
-    const url = t
-      ? `https://open.spotify.com/track/${encodeURIComponent(t[0])}`
-      : `https://open.spotify.com/search/${encodeURIComponent(act)}`;
+    const [kind, ref] = t ? ["track", t[0]] : ["search", act];
+    const web = `https://open.spotify.com/${kind}/${encodeURIComponent(ref)}`;
+    const app = `spotify:${kind}:${encodeURIComponent(ref)}`;
     const label = t ? `Open ${artist}'s song in Spotify` : `Search Spotify for ${act}`;
-    return `<a class="sp" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(label)}" ` +
+    const href = APP_LINKS && !prefersWeb()
+      ? `href="${esc(app)}" data-web="${esc(web)}"`
+      : `href="${esc(web)}" target="_blank" rel="noopener"`;
+    return `<a class="sp" ${href} aria-label="${esc(label)}" ` +
       `title="${t ? "Open the song in Spotify" : "Search Spotify"}">spotify</a>`;
+  }
+
+  // Phones hand open.spotify.com links straight to the Spotify app (iOS universal links,
+  // Android app links), or to the web player when it isn't installed. Desktop browsers
+  // never do (the Mac app claims no web links), so there a link uses the app's own
+  // spotify: scheme. A page can't tell whether the app is installed: if the window hasn't
+  // lost focus to it shortly after the click, a link to the web version appears, and
+  // choosing it sends this browser to the web from then on. iPads report a Mac user
+  // agent, hence the touch check.
+  const APP_LINKS =
+    !/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
+  const WEB_PREF = "spotify-web";
+  function prefersWeb() {
+    try { return localStorage.getItem(WEB_PREF) === "1"; } catch { return false; }
+  }
+  function openInApp(ev, a) {
+    if (prefersWeb()) {
+      ev.preventDefault();
+      window.open(a.dataset.web, "_blank", "noopener");
+      return;
+    }
+    let left = false;
+    const away = () => { left = true; };
+    window.addEventListener("blur", away, { once: true });
+    setTimeout(() => {
+      window.removeEventListener("blur", away);
+      if (left || a.nextElementSibling?.classList.contains("sp-web")) return;
+      a.insertAdjacentHTML("afterend", `<a class="sp sp-web" href="${esc(a.dataset.web)}" ` +
+        `target="_blank" rel="noopener">no app? open on web</a>`);
+    }, 2500);
   }
 
   // Update the buttons in place, so a focused one keeps focus.
@@ -616,6 +649,11 @@
     el.list.addEventListener("click", (ev) => {
       const play = ev.target.closest("button.play");
       if (play) return togglePreview(play.dataset.artist);
+      const sp = ev.target.closest("a.sp[data-web]");
+      if (sp) return openInApp(ev, sp);
+      if (ev.target.closest("a.sp-web")) {
+        try { localStorage.setItem(WEB_PREF, "1"); } catch {}
+      }
       // The price sits above the row link for its tooltip (site.css); open the show anyway.
       if (ev.target.closest(".price")) ev.target.closest(".show")?.querySelector("a.head")?.click();
     });
