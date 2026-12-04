@@ -34,19 +34,20 @@ Data (events, pins, stars, page cache) lives in `~/.musiclist`; set
 
 ## Venues
 
-34 venues (29 in San Francisco, 5 in the East Bay), most read through the ticketing
+49 venues (40 in San Francisco, 9 in the East Bay), most read through the ticketing
 platform the venue's own site uses:
 
 | Platform | Venues |
 | --- | --- |
 | TicketWeb plugin | The Independent, August Hall, Brick & Mortar, Neck of the Woods, Bimbo's 365 Club |
 | SeeTickets plugin | The Chapel, Rickshaw Stop, Hotel Utah Saloon, Great American Music Hall, Thee Stork Club (Oakland) |
-| schema.org JSON-LD | The Fillmore, The Masonic, The Midway |
+| schema.org JSON-LD | The Fillmore, The Masonic, The Midway, Cornerstone (Berkeley, its Prekindle page) |
 | DICE widget | Kilowatt, The Knockout, Halcyon |
-| Another Planet | Bill Graham Civic, Fox Theater (Oakland), Greek Theatre (Berkeley) |
-| Squarespace JSON | Sound Room (Oakland) |
-| Venue sites | Café du Nord, Swedish American Hall, The Warfield, The Regency Ballroom, Bottom of the Hill, Public Works, 1015 Folsom, DNA Lounge, Audio, Boom Boom Room, Gray Area, Yoshi's (Oakland) |
-| [19hz.info](https://19hz.info/eventlisting_BayArea.php) | The Great Northern, Monarch (no scrapable calendar of their own) |
+| Another Planet | Bill Graham Civic, Castro Theatre, Fox Theater (Oakland), Greek Theatre (Berkeley) |
+| Squarespace JSON | Biscuits & Blues, Sound Room (Oakland) |
+| VenuePilot | Ashkenaz (Berkeley), Ivy Room (Albany) |
+| Venue sites | Café du Nord, Swedish American Hall, The Warfield, The Regency Ballroom, Bottom of the Hill, Public Works, 1015 Folsom, DNA Lounge, Audio, Boom Boom Room, Gray Area, Yoshi's (Oakland), UC Theatre (Berkeley) |
+| [19hz.info](https://19hz.info/eventlisting_BayArea.php) | The Great Northern, Monarch, F8, Underground SF, The Foundry, Cat Club, The Stud, Madarae, Hawthorn, 715 Harrison, Arcana (clubs with no scrapable calendar of their own) |
 
 The website also takes prices from 19hz.info for shows whose venue page lists none
 (Public Works sells through Tixr, which blocks scripts; DNA Lounge and The Independent
@@ -56,6 +57,15 @@ Not covered: SFJAZZ, the SF Symphony and Freight & Salvage sit behind bot checks
 (Cloudflare, Queue-it) that a scraper shouldn't try to get past. Black Cat, Mr. Tipple's
 and the California Jazz Conservatory turn away scripted requests too. Keys Jazz Bistro
 lists dates but no show times, and Club Deluxe has no calendar a script can read.
+
+The venue list was last checked against three show listings (The List, 19hz.info and
+Songkick's Bay Area calendar) in December 2026. Rooms they list that are still missing:
+924 Gilman (a Wix site with tickets on ShowSlinger), Make-Out Room (its calendar sits
+behind CalendarWiz's browser check, and its blog runs only a few days ahead), El Rio
+(its calendar loads from a script), Thee Parkside (no calendar on its site), The New
+Parish (its calendar lists no shows), the Paramount (no readable calendar) and the
+Oakland Arena (Ticketmaster). The rest are one-off warehouse and pier parties and bars
+with a show or two a month.
 
 ## Website
 

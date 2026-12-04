@@ -7,6 +7,7 @@ from .jsonld import JsonLdScraper
 from .dice import DiceScraper
 from .rockhouse import RockhouseScraper
 from .squarespace import SquarespaceScraper
+from .venuepilot import VenuePilotScraper
 
 # Venue-specific scrapers
 from .warfield import WarfieldScraper
@@ -21,6 +22,7 @@ from .folsom_1015 import Folsom1015Scraper
 from .dna_lounge import DnaLoungeScraper
 from .nineteenhz import NineteenHzScraper
 from .yoshis import YoshisScraper
+from .uc_theatre import UCTheatreScraper
 
 __all__ = [
     "BaseScraper",
@@ -31,6 +33,7 @@ __all__ = [
     "DiceScraper",
     "RockhouseScraper",
     "SquarespaceScraper",
+    "VenuePilotScraper",
     "WarfieldScraper",
     "RegencyBallroomScraper",
     "BottomOfTheHillScraper",
@@ -44,4 +47,5 @@ __all__ = [
     "DnaLoungeScraper",
     "NineteenHzScraper",
     "YoshisScraper",
+    "UCTheatreScraper",
 ]

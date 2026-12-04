@@ -1,7 +1,9 @@
-"""Another Planet Entertainment WordPress theme (billgrahamcivic.com).
+"""Another Planet Entertainment WordPress theme (billgrahamcivic.com, thecastro.com).
 
 Each listing has `.date-show[content="November 24, 2026 8:00pm"]`, a
-`.show-title`, and an optional `.topline` (tour name).
+`.show-title`, and an optional `.topline` (tour name). The Castro's newer
+build of the theme wraps each show in `article.event` and dates it with
+`.event__start-date[content="2026-12-03 20:00"]`.
 """
 
 from typing import List
@@ -18,10 +20,12 @@ class AnotherPlanetScraper(BaseScraper):
     def parse_events(self, html_content: str) -> List[Event]:
         soup = BeautifulSoup(html_content, "lxml")
         events = []
-        for block in soup.select(".content-information"):
+        for block in soup.select(".content-information") or soup.select(
+            "article.event"
+        ):
             title = block.select_one(".show-title")
             link = block.select_one("a[href*='/events/']")
-            when = block.select_one(".date-show[content]")
+            when = block.select_one(".date-show[content], .event__start-date[content]")
             if not (title and link and when):
                 continue
             stamp = when["content"]
