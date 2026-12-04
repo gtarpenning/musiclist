@@ -27,8 +27,8 @@ SMALL_WORDS = {"a", "an", "and", "at", "by", "feat", "feat.", "for", "in", "of",
 
 
 LETTERS = re.compile(
-    r"[^\W\d_]+(?:'[^\W\d_]+)?"
-)  # "JETÉ", "MELBA'S", each part of "JEAN-LUC"
+    r"[^\W\d_]+(?:['’][^\W\d_]+)?"
+)  # "JETÉ", "MELBA'S", "SEUSS’S", each part of "JEAN-LUC"
 
 
 def recase(name: str) -> str:

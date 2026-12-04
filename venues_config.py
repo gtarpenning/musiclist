@@ -24,20 +24,26 @@ from scrapers import (
     DnaLoungeScraper,
     Folsom1015Scraper,
     GrayAreaScraper,
+    ICalScraper,
     JsonLdScraper,
     NineteenHzScraper,
     PublicWorksScraper,
     RegencyBallroomScraper,
     RockhouseScraper,
     SeeTicketsScraper,
+    SimpleEventsScraper,
     SquarespaceScraper,
     SwedishAmericanHallScraper,
     TicketWebScraper,
+    TribeEventsScraper,
+    TurntableScraper,
     UCTheatreScraper,
     VenuePilotScraper,
     WarfieldScraper,
+    WarMemorialScraper,
     YoshisScraper,
 )
+from scrapers.war_memorial import MUSIC as WAR_MEMORIAL_MUSIC
 
 # Number of venues to scrape in parallel
 DEFAULT_MAX_WORKERS = 8
@@ -292,6 +298,73 @@ VENUES_CONFIG = [
         "base_url": "https://www.biscuitsandblues.com",
         "calendar_path": "/find-a-show",
         "scraper_class": SquarespaceScraper,
+    },
+    # SF jazz clubs, read from the data their own calendars load (the sites
+    # themselves sit behind SiteGround's bot check some days)
+    {
+        "name": "Black Cat",
+        "area": "Tenderloin",
+        "kind": "small",
+        "genre": "jazz",
+        "base_url": "https://blackcatsf.turntabletickets.com",
+        "calendar_path": "/",
+        "home_url": "https://blackcatsf.com/",
+        "scraper_class": TurntableScraper,
+    },
+    {
+        "name": "Mr. Tipple's",
+        "area": "Hayes Valley",
+        "kind": "small",
+        "genre": "jazz",
+        "base_url": "https://mrtipplessf.com",
+        "calendar_path": "/calendar/",
+        "scraper_class": TribeEventsScraper,
+    },
+    {
+        "name": "Keys Jazz Bistro",
+        "area": "North Beach",
+        "kind": "small",
+        "genre": "jazz",
+        "base_url": "https://keysjazzbistro.com",
+        "calendar_path": "/upcoming-shows/",
+        "scraper_class": SimpleEventsScraper,
+    },
+    # The War Memorial's own calendar of its halls (sfsymphony.org turns bots
+    # away); links go to each presenter's ticket page
+    {
+        "name": "Davies Symphony Hall",
+        "area": "Civic Center",
+        "kind": "large",
+        "genre": "classical",
+        "base_url": "https://sfwarmemorial.org",
+        "calendar_path": "/calendar/",
+        "home_url": "https://www.sfsymphony.org/",
+        # film nights are the Symphony playing the score live
+        "scraper_class": WarMemorialScraper.for_stage(
+            "DSH Stage", WAR_MEMORIAL_MUSIC | {"Film", "Variety Show"}
+        ),
+    },
+    {
+        "name": "Herbst Theatre",
+        "area": "Civic Center",
+        "kind": "mid",
+        "genre": "classical",
+        "base_url": "https://sfwarmemorial.org",
+        "calendar_path": "/calendar/",
+        "home_url": "https://sfwarmemorial.org/herbst-theatre/",
+        "scraper_class": WarMemorialScraper.for_stage("Herbst Stage"),
+    },
+    {
+        "name": "El Rio",
+        "area": "Mission",
+        "kind": "bar",
+        "base_url": "https://tockify.com",
+        "calendar_path": "/elriosf2",
+        "home_url": "https://www.elriosf.com/",
+        # the "subscribe" feed of the Tockify calendar on El Rio's site
+        "scraper_class": ICalScraper.for_feed(
+            "https://tockify.com/api/feeds/ics/elriosf2"
+        ),
     },
     # Clubs without a scrapable calendar of their own, read from 19hz.info.
     # home_url is what the website links to (the calendar URL is 19hz's page).

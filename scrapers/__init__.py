@@ -8,6 +8,10 @@ from .dice import DiceScraper
 from .rockhouse import RockhouseScraper
 from .squarespace import SquarespaceScraper
 from .venuepilot import VenuePilotScraper
+from .tribe_events import TribeEventsScraper
+from .turntable import TurntableScraper
+from .simple_events import SimpleEventsScraper
+from .ical import ICalScraper
 
 # Venue-specific scrapers
 from .warfield import WarfieldScraper
@@ -23,6 +27,7 @@ from .dna_lounge import DnaLoungeScraper
 from .nineteenhz import NineteenHzScraper
 from .yoshis import YoshisScraper
 from .uc_theatre import UCTheatreScraper
+from .war_memorial import WarMemorialScraper
 
 __all__ = [
     "BaseScraper",
@@ -34,6 +39,10 @@ __all__ = [
     "RockhouseScraper",
     "SquarespaceScraper",
     "VenuePilotScraper",
+    "TribeEventsScraper",
+    "TurntableScraper",
+    "SimpleEventsScraper",
+    "ICalScraper",
     "WarfieldScraper",
     "RegencyBallroomScraper",
     "BottomOfTheHillScraper",
@@ -48,4 +57,5 @@ __all__ = [
     "NineteenHzScraper",
     "YoshisScraper",
     "UCTheatreScraper",
+    "WarMemorialScraper",
 ]
