@@ -3,7 +3,7 @@ import re
 import time
 from abc import ABC, abstractmethod
 from datetime import date, datetime, timedelta, time as dt_time
-from typing import Iterable, List, Optional
+from typing import Dict, Iterable, List, Optional
 
 import requests
 
@@ -179,6 +179,19 @@ class BaseScraper(ABC):
             seen.add(key)
             unique.append(event)
         return unique
+
+    @staticmethod
+    def first_set_each_night(events: Iterable[Event]) -> List[Event]:
+        """Clubs that list each set as its own event: one event a night per act, at the first set."""
+        first: Dict[tuple, Event] = {}
+        for event in events:
+            key = (event.date, event.artists_display.lower())
+            kept = first.get(key)
+            if kept is None or (
+                event.time and (kept.time is None or event.time < kept.time)
+            ):
+                first[key] = event
+        return list(first.values())
 
     def make_event(
         self, event_date, event_time, artists, url, cost=None

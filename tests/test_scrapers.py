@@ -10,7 +10,7 @@ import os
 import sys
 import tempfile
 import unittest
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -26,7 +26,13 @@ from scrapers.seetickets import SeeTicketsScraper
 from scrapers.squarespace import SquarespaceScraper
 from scrapers.ticketweb import TicketWebScraper
 from scrapers.uc_theatre import UCTheatreScraper
+from scrapers.ical import ICalScraper
+from scrapers.simple_events import SimpleEventsScraper
+from scrapers.tribe_events import TribeEventsScraper
+from scrapers.turntable import TurntableScraper
 from scrapers.venuepilot import VenuePilotScraper
+from scrapers.war_memorial import MUSIC as WAR_MEMORIAL_MUSIC, WarMemorialScraper
+from scrapers.base import ScrapeError
 from scrapers.yoshis import YoshisScraper, recase
 from storage.database import Database
 
@@ -432,6 +438,7 @@ class YoshisTest(unittest.TestCase):
             "ANDY MCKEE": "Andy McKee",
             "JEAN-LUC O'BRIEN": "Jean-Luc O'Brien",
             "DJ QUIK WITH BAND": "DJ Quik with Band",
+            "DR. SEUSS’S THE GRINCH": "Dr. Seuss’s the Grinch",
             "The Cookers": "The Cookers",
         }
         for listed, want in cases.items():
@@ -600,6 +607,297 @@ class VenuePilotTest(unittest.TestCase):
         s = VenuePilotScraper.for_account(992)(venue("Ivy Room"))
         with patch.object(VenuePilotScraper, "_query", lambda self, page: pages[page]):
             self.assertEqual(len(s.scrape()), 2)
+
+
+WAR_MEMORIAL_PAGE = """<script>var todayInFormat="x"; var eventsData=[
+{"date_time":"2099-12-04 14:00:00","room_name":"DSH Stage","genre":"Music","activity_detail":"HANDEL MESSIAH","calendar_url":"https://www.sfsymphony.org/Messiah"},
+{"date_time":"2099-12-04 19:30:00","room_name":"DSH Stage","genre":"Music","activity_detail":"HANDEL MESSIAH","calendar_url":"https://www.sfsymphony.org/Messiah"},
+{"date_time":"2099-12-11 19:30:00","room_name":"DSH Stage","genre":"Film","activity_detail":"DR. SEUSS’S THE GRINCH","calendar_url":""},
+{"date_time":"2099-12-14 10:00:00","room_name":"DSH Stage","genre":"Special Event","activity_detail":"CAMPUS TOUR","calendar_url":""},
+{"date_time":"2099-12-08 19:30:00","room_name":"Herbst Stage","genre":"Music","activity_detail":"BROOKLYN RIDER","calendar_url":"https://sfperformances.org/brooklyn-rider"},
+{"date_time":"2020-09-08 19:30:00","room_name":"DSH Stage","genre":"Music","activity_detail":"SAMARA JOY","calendar_url":"https://www.sfsymphony.org/Samara-Joy"}
+]; var more=[1];</script>"""
+
+
+class WarMemorialTest(unittest.TestCase):
+    def scrape(self, cls, page=WAR_MEMORIAL_PAGE):
+        with patch.object(
+            WarMemorialScraper, "fetch_page", lambda self, url=None: page
+        ):
+            events = cls(venue("Davies Symphony Hall")).scrape()
+        return [(e.date, e.time, e.artists, e.url) for e in events]
+
+    def test_one_stage_its_genres_from_today_and_one_listing_a_day(self):
+        cls = WarMemorialScraper.for_stage("DSH Stage", WAR_MEMORIAL_MUSIC | {"Film"})
+        self.assertEqual(
+            self.scrape(cls),
+            [
+                (
+                    date(2099, 12, 4),
+                    time(14, 0),
+                    ["Handel Messiah"],
+                    "https://www.sfsymphony.org/Messiah",
+                ),
+                (
+                    date(2099, 12, 11),
+                    time(19, 30),
+                    ["Dr. Seuss’s the Grinch"],
+                    "https://example.com/calendar/",
+                ),
+            ],
+        )
+
+    def test_another_stage(self):
+        events = self.scrape(WarMemorialScraper.for_stage("Herbst Stage"))
+        self.assertEqual([e[2] for e in events], [["Brooklyn Rider"]])
+
+    def test_a_page_without_the_calendar_is_an_error(self):
+        with self.assertRaises(ScrapeError):
+            self.scrape(WarMemorialScraper.for_stage("DSH Stage"), page="<html></html>")
+
+
+TRIBE_ITEMS = [
+    {
+        "title": "Sami Stevens!",
+        "start_date": "2099-12-04 19:30:00",
+        "cost": "$15 – $30",
+        "url": "https://t.example/sami/2",
+    },
+    {
+        "title": "Sami Stevens!",
+        "start_date": "2099-12-04 18:00:00",
+        "cost": "$15 – $30",
+        "url": "https://t.example/sami/1",
+    },
+    {
+        "title": "Big Knuckles",
+        "start_date": "2099-12-04 21:00:00",
+        "cost": "",
+        "url": "https://t.example/knuckles",
+    },
+    {
+        "title": "CANCELLED: The Heeters",
+        "start_date": "2099-12-06 18:00:00",
+        "cost": "",
+        "url": "https://t.example/heeters",
+    },
+    {
+        "title": "Members&#8217; Night",
+        "start_date": "2099-12-07 00:00:00",
+        "all_day": True,
+        "cost": "",
+        "url": "https://t.example/members",
+    },
+]
+
+
+class TribeEventsTest(unittest.TestCase):
+    def test_first_set_each_night_across_pages(self):
+        pages = {
+            1: {"events": TRIBE_ITEMS[:3], "total_pages": 2},
+            2: {"events": TRIBE_ITEMS[3:], "total_pages": 2},
+        }
+        fake = lambda self, url, params=None, headers=None: pages[
+            params["page"]
+        ]  # noqa: E731
+        with patch.object(TribeEventsScraper, "fetch_json", fake):
+            events = TribeEventsScraper(venue("Mr. Tipple's")).scrape()
+        self.assertEqual(
+            [(e.date, e.time, e.artists, e.url, e.cost) for e in events],
+            [
+                (
+                    date(2099, 12, 4),
+                    time(18, 0),
+                    ["Sami Stevens!"],
+                    "https://t.example/sami/1",
+                    "$15 – $30",
+                ),
+                (
+                    date(2099, 12, 4),
+                    time(21, 0),
+                    ["Big Knuckles"],
+                    "https://t.example/knuckles",
+                    None,
+                ),
+                (
+                    date(2099, 12, 7),
+                    None,
+                    ["Members’ Night"],
+                    "https://t.example/members",
+                    None,
+                ),
+            ],
+        )
+
+
+TURNTABLE_PERFORMANCES = [
+    {
+        "id": 49795,
+        "datetime": "2099-12-05T05:15:00Z",
+        "show": {
+            "name": "The Fault Line Trio with Jay Sanders",
+            "description": "<p>Tickets: $20 , $30 , $40</p>",
+        },
+    },
+    {
+        "id": 49794,
+        "datetime": "2099-12-05T03:00:00Z",
+        "show": {
+            "name": "The Fault Line Trio with Jay Sanders",
+            "description": "<p>Tickets: $20 , $30 , $40</p>",
+        },
+    },
+    {
+        "id": 50410,
+        "datetime": "2099-12-06T03:00:00Z",
+        "show": {
+            "name": "A CHARLIE BROWN CHRISTMAS: Vince Guaraldi Tribute",
+            "description": "",
+        },
+    },
+]
+
+
+class TurntableTest(unittest.TestCase):
+    def test_performances_in_local_time_once_a_night(self):
+        base = "https://blackcatsf.turntabletickets.com"
+        fake = lambda self, url, params=None, headers=None: {
+            "results": TURNTABLE_PERFORMANCES
+        }  # noqa: E731
+        with patch.object(TurntableScraper, "fetch_json", fake):
+            events = TurntableScraper(venue("Black Cat", base)).scrape()
+        self.assertEqual(
+            [(e.date, e.time, e.artists, e.url, e.cost) for e in events],
+            [
+                (
+                    date(2099, 12, 4),
+                    time(19, 0),
+                    ["The Fault Line Trio", "Jay Sanders"],
+                    f"{base}/p/49794",
+                    "$20",
+                ),
+                (
+                    date(2099, 12, 5),
+                    time(19, 0),
+                    ["A CHARLIE BROWN CHRISTMAS: Vince Guaraldi Tribute"],
+                    f"{base}/p/50410",
+                    None,
+                ),
+            ],
+        )
+
+
+def pacific_stamp(*parts) -> str:
+    from zoneinfo import ZoneInfo
+
+    return str(
+        int(datetime(*parts, tzinfo=ZoneInfo("America/Los_Angeles")).timestamp())
+    )
+
+
+class SimpleEventsTest(unittest.TestCase):
+    def test_upcoming_posts_with_their_start(self):
+        posts = [
+            {
+                "title": {"rendered": "Late Set: Simon Rowe Organ Trio"},
+                "link": "https://k.example/rowe/",
+                "meta": {"se_event_date_start": pacific_stamp(2099, 12, 5, 22, 30)},
+            },
+            {
+                "title": {"rendered": "Faye Carol &amp; Friends"},
+                "link": "https://k.example/carol/",
+                "meta": {
+                    "se_event_date_start": pacific_stamp(2099, 12, 6, 19, 0),
+                    "se_event_hide_start_time": True,
+                },
+            },
+            {
+                "title": {"rendered": "Last Year"},
+                "link": "https://k.example/old/",
+                "meta": {"se_event_date_start": "1600000000"},
+            },
+            {
+                "title": {"rendered": "Draft"},
+                "link": "https://k.example/draft/",
+                "meta": {"se_event_date_start": ""},
+            },
+        ]
+        with patch.object(
+            SimpleEventsScraper,
+            "fetch_json",
+            lambda self, url, params=None, headers=None: posts,
+        ):
+            events = SimpleEventsScraper(venue("Keys Jazz Bistro")).scrape()
+        self.assertEqual(
+            [(e.date, e.time, e.artists) for e in events],
+            [
+                (date(2099, 12, 5), time(22, 30), ["Simon Rowe Organ Trio"]),
+                (date(2099, 12, 6), None, ["Faye Carol & Friends"]),
+            ],
+        )
+
+
+def ics(*events: str) -> str:
+    body = "".join(f"BEGIN:VEVENT\r\n{e}\r\nEND:VEVENT\r\n" for e in events)
+    return f"BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{body}END:VCALENDAR\r\n"
+
+
+class ICalTest(unittest.TestCase):
+    def test_reads_the_feed(self):
+        feed = ics(
+            # a long line folded onto the next, starting with a space
+            "DTSTART:20991205T050000Z\r\nURL:https://tockify.com/elriosf2/detail/1\r\n"
+            "SUMMARY:Get Busy with DJs Baysik\\, Cold SF\\, and ZMO ($10 cove\r\n r)",
+            "DTSTART;TZID=America/Los_Angeles:20991206T150000\r\nSUMMARY:Latinas 4Ever (Free)",
+            "DTSTART;VALUE=DATE:20991207\r\nSUMMARY:Krampus Run\r\nDESCRIPTION:Tickets $10 - $20",
+            "DTSTART:20991208T050000Z\r\nSTATUS:CANCELLED\r\nSUMMARY:Gone",
+        )
+        events = ICalScraper.for_feed("https://f.example/feed")(
+            venue("El Rio")
+        ).parse_events(feed)
+        self.assertEqual(
+            [(e.date, e.time, e.artists, e.url, e.cost) for e in events],
+            [
+                # storage splits a lineup at ", ", so make_event already does
+                (
+                    date(2099, 12, 4),
+                    time(21, 0),
+                    ["Get Busy with DJs Baysik", "Cold SF", "and ZMO"],
+                    "https://tockify.com/elriosf2/detail/1",
+                    "$10",
+                ),
+                (
+                    date(2099, 12, 6),
+                    time(15, 0),
+                    ["Latinas 4Ever"],
+                    "https://example.com/calendar/",
+                    "Free",
+                ),
+                (
+                    date(2099, 12, 7),
+                    None,
+                    ["Krampus Run"],
+                    "https://example.com/calendar/",
+                    "$10 - $20",
+                ),
+            ],
+        )
+
+    def test_keeps_the_next_six_months(self):
+        def day(offset):
+            return (date.today() + timedelta(days=offset)).strftime("%Y%m%d")
+
+        feed = ics(
+            *(
+                f"DTSTART;VALUE=DATE:{day(n)}\r\nSUMMARY:Night {n}\r\nURL:https://f.example/{n}"
+                for n in (-2, 3, 400)
+            )
+        )
+        cls = ICalScraper.for_feed("https://f.example/feed")
+        self.assertEqual(cls.FEED_URL, "https://f.example/feed")
+        with patch.object(ICalScraper, "fetch_page", lambda self, url=None: feed):
+            events = cls(venue("El Rio")).scrape()
+        self.assertEqual([e.artists for e in events], [["Night 3"]])
 
 
 class DatabaseBehaviourTest(unittest.TestCase):

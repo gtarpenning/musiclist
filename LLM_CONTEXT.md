@@ -1,7 +1,7 @@
 # LLM Context - SF Music Calendar
 
 ## Project Overview
-Multi-venue music event scraper for San Francisco (plus a few East Bay venues). Scrapes 49 venues → SQLite → Rich terminal UI with date filtering, event pinning and venue starring. Pip package (`sf-music-calendar`) with a global `music` command.
+Multi-venue music event scraper for San Francisco (plus a few East Bay venues). Scrapes 55 venues → SQLite → Rich terminal UI with date filtering, event pinning and venue starring. Pip package (`sf-music-calendar`) with a global `music` command.
 
 ## Architecture
 
@@ -57,6 +57,11 @@ UNIQUE: (venue_id, date, artists, url)
 | `DiceScraper` | DICE event-list widget | reads the widget config embedded in the venue page, then pages the same partner API the widget calls |
 | `RockhouseScraper` | Rockhouse Partners WP plugin | |
 | `SquarespaceScraper` | Squarespace events collection | `?format=json`; skips private events |
+| `TurntableScraper` | Turntable Tickets storefront | `/api/performance/?booking=true&pagination=false`, the call the storefront makes; links to `/p/<id>`; sets kept once a night |
+| `TribeEventsScraper` | WordPress + The Events Calendar | `/wp-json/tribe/events/v1/events`, 50 a page; sets kept once a night |
+| `SimpleEventsScraper` | WordPress.com + Simple Events | `/wp-json/wp/v2/se-event`, newest 100 posts; start in `meta.se_event_date_start` (Unix) |
+| `ICalScraper` | any iCal subscribe feed | `for_feed(url)`; calendar_path is the human page (link fallback); 180-day horizon; titles kept whole |
+| `WarMemorialScraper` | sfwarmemorial.org/calendar/ | `for_stage(room_name, genres)`: the page's `var eventsData=[...]`; Davies = "DSH Stage", Herbst = "Herbst Stage" |
 | `VenuePilotScraper` | VenuePilot calendar widget | `for_account(id, support_acts=)`: the widget's public GraphQL query; the account id is in the venue page (`accountIds: [1228]`) |
 
 Venue-specific: Café du Nord / Swedish American Hall (one page, `data-room`), Another Planet (`bill_graham.py`; also the Castro's newer `article.event` build), 1015 Folsom, DNA Lounge (monthly calendar pages), Public Works, Warfield, Regency, Bottom of the Hill, Audio, Gray Area, UC Theatre (Webflow tiles), Yoshi's.
