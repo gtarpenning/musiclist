@@ -132,6 +132,35 @@ class ScraperTest(unittest.TestCase):
             self.assertEqual(len(nineteenhz.fetch_listings()), 6)
         self.assertEqual(calls, [LISTING_URL])
 
+    def test_drops_a_party_listed_twice(self):
+        # 19hz writes Underground SF as "Underground"; one party is listed
+        # twice in different words, next to a different party that night
+        row = (
+            '<tr><td>Thu: Dec 3 <br/>({t})</td><td><a href="https://ra.co/events/{n}">{title}</a>'
+            " @ Underground (San Francisco)</td><td>house</td><td>free | 21+</td><td></td><td></td>"
+            '<td><div class="shrink">2026/12/03</div></td></tr>'
+        )
+        page = "<table><tbody>%s</tbody></table>" % "".join(
+            [
+                row.format(
+                    t="9pm-2am",
+                    n=1,
+                    title="Undertow: Monkey Puzzle, Xtcemi, Moonpie, Quiet Pack",
+                ),
+                row.format(
+                    t="9pm-2am",
+                    n=2,
+                    title="Undertow: Moonpie, xtcemi, Quiet Pack, Monkey Puzzle",
+                ),
+                row.format(t="6pm-9pm", n=3, title="Happy Hour Vinyl: Ana Ruiz"),
+            ]
+        )
+        events = scraper("Underground SF").parse_events(page)
+        self.assertEqual(
+            [e.url for e in events],
+            ["https://ra.co/events/1", "https://ra.co/events/3"],
+        )
+
 
 class FillPricesTest(unittest.TestCase):
     def setUp(self):

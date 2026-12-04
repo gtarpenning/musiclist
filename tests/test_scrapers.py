@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from models import Event, Venue
 from scrapers.base import BaseScraper
+from scrapers.bill_graham import AnotherPlanetScraper
 from scrapers.cafe_du_nord import CafeDuNordScraper, SwedishAmericanHallScraper
 from scrapers.dice import DiceScraper
 from scrapers.gray_area import GrayAreaScraper
@@ -24,6 +25,8 @@ from scrapers.jsonld import JsonLdScraper
 from scrapers.seetickets import SeeTicketsScraper
 from scrapers.squarespace import SquarespaceScraper
 from scrapers.ticketweb import TicketWebScraper
+from scrapers.uc_theatre import UCTheatreScraper
+from scrapers.venuepilot import VenuePilotScraper
 from scrapers.yoshis import YoshisScraper, recase
 from storage.database import Database
 
@@ -433,6 +436,170 @@ class YoshisTest(unittest.TestCase):
         }
         for listed, want in cases.items():
             self.assertEqual(recase(listed), want, listed)
+
+
+CASTRO_PAGE = """
+<article class="event qtip" id="1"><div class="event-wrapper">
+<header><a href="https://thecastro.com/events/frost-children-261208">
+<div class="topline">The Tour</div><h2 class="attraction_title show-title" itemprop="name">Frost Children</h2></a></header>
+<p class="event__start-date mar-0b" itemprop="startDate" content="2026-12-08 20:00">Tue Dec 08</p>
+<p class="time-show mar-0">Doors: <span class="event__doors-open">7:00 pm</span>
+<span class="event__start-time">Show: 8:30 pm</span></p>
+</div></article>
+"""
+
+BILL_GRAHAM_PAGE = """
+<div class="content-information">
+<a href="https://billgrahamcivic.com/events/illenium-261230"><h2 class="show-title">ILLENIUM</h2></a>
+<span class="date-show" content="December 30, 2026 8:00pm">Wed, Dec 30</span>
+</div>
+"""
+
+
+class AnotherPlanetTest(unittest.TestCase):
+    def test_both_builds_of_the_theme(self):
+        for page, name, base, want in [
+            (
+                CASTRO_PAGE,
+                "Castro Theatre",
+                "https://thecastro.com",
+                (
+                    date(2026, 12, 8),
+                    time(20, 30),
+                    ["Frost Children"],
+                    "https://thecastro.com/events/frost-children-261208",
+                ),
+            ),
+            (
+                BILL_GRAHAM_PAGE,
+                "Bill Graham Civic Auditorium",
+                "https://billgrahamcivic.com",
+                (
+                    date(2026, 12, 30),
+                    time(20, 0),
+                    ["ILLENIUM"],
+                    "https://billgrahamcivic.com/events/illenium-261230",
+                ),
+            ),
+        ]:
+            events = AnotherPlanetScraper(venue(name, base)).parse_events(page)
+            self.assertEqual(
+                [(e.date, e.time, e.artists, e.url) for e in events], [want], name
+            )
+
+
+UC_THEATRE_PAGE = """
+<div role="listitem" class="shows-collection-item w-dyn-item"><div class="shows-grid">
+<div class="date-div"><h1 class="heading-2">Dec</h1><h1 class="heading-3">04</h1><div class="text-block-75">Fri</div></div>
+<a data-ucbase="$30.00 + Fees" data-ucprice="$40.52" href="/shows/amorphis-insomnium-04-dec" class="uui-button-18">
+<div class="text-block-90">$30.00 + Fees</div></a>
+<div class="show-tile-1"><div class="genre">Metal</div><h1 class="heading-9 name-listing">Amorphis &amp; Insomnium</h1>
+<h1 class="support-listing">Hinayana</h1></div>
+<div class="show-tile-2"><div class="text-block-81">Doors: </div><div class="text-block-82">6:30 pm</div>
+<div class="bracket">|</div><div class="text-block-83">Show: </div><div class="text-block-84">7:30 pm</div></div>
+</div></div>
+"""
+
+
+class UCTheatreTest(unittest.TestCase):
+    def test_tile(self):
+        s = UCTheatreScraper(venue("UC Theatre", "https://www.theuctheatre.org"))
+        [e] = s.parse_events(UC_THEATRE_PAGE)
+        self.assertEqual(
+            ((e.date.month, e.date.day), e.time, e.cost, e.artists, e.url),
+            (
+                (12, 4),
+                time(19, 30),
+                "$30.00",
+                ["Amorphis & Insomnium", "Hinayana"],
+                "https://www.theuctheatre.org/shows/amorphis-insomnium-04-dec",
+            ),
+        )
+
+
+VENUEPILOT_ITEMS = [
+    {
+        "name": "HAROLD RAY & EAST SIDE DYNAMITE + THE SEAGULLS",
+        "date": "2026-12-05",
+        "startTime": "20:00:00",
+        "doorTime": "19:00:00",
+        "support": "genre - garage, rock, soul",
+        "ticketsUrl": "https://tickets.venuepilot.com/e/a",
+        "status": "active",
+        "artists": [
+            {"name": "Harold Ray & East Side Dynamite"},
+            {"name": "The Seagulls"},
+        ],
+    },
+    {
+        "name": "Benefit w The Dogweeds",
+        "date": "2026-12-03",
+        "startTime": "19:30:00",
+        "support": "Joe Rut, Maurice Tani • Cindy Emch",
+        "ticketsUrl": "https://tickets.venuepilot.com/e/b",
+        "status": "active",
+        "artists": [],
+    },
+    {
+        "name": "Winter Bazaar",
+        "date": "2026-12-06",
+        "startTime": "",
+        "doorTime": "",
+        "support": "Maker's Market feat. original art, jewelry & more!",
+        "ticketsUrl": "https://tickets.venuepilot.com/e/c",
+        "status": "active",
+        "artists": [],
+    },
+    {
+        "name": "Called Off",
+        "date": "2026-12-07",
+        "startTime": "20:00:00",
+        "support": "",
+        "ticketsUrl": "https://tickets.venuepilot.com/e/d",
+        "status": "cancelled",
+        "artists": [],
+    },
+]
+
+
+class VenuePilotTest(unittest.TestCase):
+    def test_support_line_is_used_only_when_it_names_acts(self):
+        s = VenuePilotScraper.for_account(992)(venue("Ivy Room"))
+        self.assertEqual(
+            [
+                (e.date, e.time, e.artists)
+                for e in s.parse_collection(VENUEPILOT_ITEMS)
+                if e
+            ],
+            [
+                (
+                    date(2026, 12, 5),
+                    time(20, 0),
+                    ["Harold Ray & East Side Dynamite", "The Seagulls"],
+                ),
+                (
+                    date(2026, 12, 3),
+                    time(19, 30),
+                    ["Benefit w The Dogweeds", "Joe Rut", "Maurice Tani", "Cindy Emch"],
+                ),
+                (date(2026, 12, 6), None, ["Winter Bazaar"]),
+            ],
+        )
+
+    def test_a_venue_whose_support_line_is_a_subtitle(self):
+        cls = VenuePilotScraper.for_account(1228, support_acts=False)
+        self.assertEqual((cls.ACCOUNT_ID, VenuePilotScraper.ACCOUNT_ID), (1228, None))
+        events = cls(venue("Ashkenaz")).parse_collection(VENUEPILOT_ITEMS[1:2])
+        self.assertEqual(events[0].artists, ["Benefit w The Dogweeds"])
+
+    def test_reads_every_page(self):
+        pages = {
+            1: {"collection": VENUEPILOT_ITEMS[:1], "metadata": {"totalPages": 2}},
+            2: {"collection": VENUEPILOT_ITEMS[1:2], "metadata": {"totalPages": 2}},
+        }
+        s = VenuePilotScraper.for_account(992)(venue("Ivy Room"))
+        with patch.object(VenuePilotScraper, "_query", lambda self, page: pages[page]):
+            self.assertEqual(len(s.scrape()), 2)
 
 
 class DatabaseBehaviourTest(unittest.TestCase):

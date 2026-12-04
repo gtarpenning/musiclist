@@ -35,7 +35,11 @@ _page: dict = {}  # this process's copy of the listing page
 _page_lock = threading.Lock()  # venues scrape in parallel; the first one fetches
 
 # 19hz spellings that don't reduce to ours by normalising (see venue_key)
-ALIASES = {"audio": "audio nightclub", "envelop at the midway": "midway"}
+ALIASES = {
+    "audio": "audio nightclub",
+    "envelop at the midway": "midway",
+    "underground": "underground sf",
+}
 WEEKDAYS = [
     "mondays",
     "tuesdays",
@@ -165,10 +169,21 @@ class NineteenHzScraper(BaseScraper):
             return _page["html"]
 
     def parse_events(self, html_content: str) -> List[Event]:
-        events = []
+        events, seen = [], []
         for listing in parse_listings(html_content, self):
             if listing.date is None or not same_venue(listing.venue, self.venue.name):
                 continue
+            # 19hz sometimes lists one party twice, worded differently
+            words = title_tokens(listing.title)
+            if any(
+                day == listing.date
+                and words
+                and other
+                and 2 * len(words & other) >= min(len(words), len(other))
+                for day, other in seen
+            ):
+                continue
+            seen.append((listing.date, words))
             event = self.make_event(
                 listing.date,
                 listing.time,
