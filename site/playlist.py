@@ -120,11 +120,24 @@ def searchable(name: str) -> bool:
     )
 
 
-def lineup(data: dict, start: date, days: int) -> list[str]:
-    """Artists playing from `start` for `days` days, first appearance only, in show order."""
+def lineup(
+    data: dict, start: date, days: int, cities: list[str] | None = None
+) -> list[str]:
+    """Artists playing from `start` for `days` days, first appearance only, in show
+    order. `cities` (from playlist.json) keeps only venues in those cities."""
     end = start + timedelta(days=days - 1)
+    venues = data.get("venues") or []
+    ok = lambda e: not cities or (  # noqa: E731
+        isinstance(e.get("venue"), int)
+        and e["venue"] < len(venues)
+        and venues[e["venue"]].get("city") in cities
+    )
     shows = sorted(
-        (e for e in data["events"] if start <= date.fromisoformat(e["date"]) <= end),
+        (
+            e
+            for e in data["events"]
+            if start <= date.fromisoformat(e["date"]) <= end and ok(e)
+        ),
         key=lambda e: (e["date"], e.get("time") or "99"),
     )
     seen, names = set(), []
@@ -460,7 +473,7 @@ def refresh(
     home: Path,
     deezer: Deezer | None = None,
 ) -> dict:
-    names = lineup(data, today, days)
+    names = lineup(data, today, days, cfg.get("cities"))
     cache = TrackCache(home / "spotify-tracks.json")
     picks, searched = resolve(sp, names, cache, today)
     picks = rank(sp, [p for p in picks if p], cache, deezer or Deezer(), today)
@@ -481,6 +494,15 @@ def refresh(
         )["id"]
         log(f"created playlist {cfg['name']!r} ({pid})")
     write_playlist(sp, pid, uris)
+    try:  # confirm the replace took: the playlist must hold exactly this week's songs
+        total = sp.call("GET", f"/playlists/{pid}/items", params={"limit": 1}).get("total")
+        if total is not None and total != len(uris):
+            log(f"WARNING: playlist holds {total} songs, expected {len(uris)}")
+            raise RuntimeError(f"playlist has {total} songs after refresh, expected {len(uris)}")
+    except RuntimeError as e:
+        if "after refresh" in str(e):
+            raise
+        log(f"could not verify playlist size ({e})")
     sp.call("PUT", f"/playlists/{pid}", json={"name": cfg["name"], "description": desc})
 
     result = {
@@ -623,7 +645,7 @@ def main(argv=None) -> int:
     data = json.loads(args.events.read_text())
     today = date.today()
     if args.dry_run:
-        names = lineup(data, today, args.days)
+        names = lineup(data, today, args.days, cfg.get("cities"))
         print("\n".join(names))
         log(
             f"{len(names)} artists in the next {args.days} days ({sum(map(searchable, names))} searchable)"
