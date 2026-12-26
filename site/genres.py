@@ -155,11 +155,12 @@ class LookupFailed(RuntimeError):
 
 
 class Deezer:
-    def __init__(self, session=None):
+    def __init__(self, session=None, pause=pl.DEEZER_PAUSE):
         self.session = session or requests.Session()
+        self.pause = pause
 
     def _get(self, path: str) -> dict:
-        time.sleep(pl.DEEZER_PAUSE)
+        time.sleep(self.pause)
         try:
             body = self.session.get(pl.DEEZER + path, timeout=20).json()
         except (requests.RequestException, ValueError) as e:
@@ -168,11 +169,10 @@ class Deezer:
             raise LookupFailed(str(body)[:200])
         return body
 
-    def genres(self, name: str) -> dict:
-        """Deezer genre name -> how many of the artist's albums have it; {} when no
-        Deezer artist has exactly this name (or theirs carry no genre). A name
-        ending in "Band", "Trio" and the like is tried without it when Deezer has
-        no artist by the full name ("Mike Stern Band" finds Mike Stern)."""
+    def artists(self, name: str) -> list[dict]:
+        """The Deezer artists with exactly this name, most fans first. A name ending in
+        "Band", "Trio" and the like is tried without it when Deezer has no artist by
+        the full name ("Mike Stern Band" finds Mike Stern)."""
         short = ENSEMBLE.sub("", name)
         for query in [name] + (
             [short] if short != name and pl.searchable(short) else []
@@ -184,12 +184,20 @@ class Deezer:
                 a for a in found.get("data", []) if pl.norm(a["name"]) == pl.norm(query)
             ]
             if exact:
-                break
-        else:
-            return {}
-        artist = max(
-            exact, key=lambda a: a.get("nb_fan") or 0
-        )  # namesakes: the known one
+                return sorted(exact, key=lambda a: -(a.get("nb_fan") or 0))
+        return []
+
+    def top(self, artist: dict) -> list[dict]:
+        """The artist's most played tracks."""
+        return self._get(f"/artist/{artist['id']}/top?limit=5").get("data", [])
+
+    def genres(self, name: str) -> dict:
+        """Deezer genre name -> how many of the artist's albums have it; {} when no
+        Deezer artist has exactly this name (or theirs carry no genre)."""
+        found = self.artists(name)
+        return self.album_genres(found[0]) if found else {}  # namesakes: the known one
+
+    def album_genres(self, artist: dict) -> dict:
         albums = self._get(f"/artist/{artist['id']}/albums?limit=100").get("data", [])
         counts = Counter(GENRE_NAMES.get(a.get("genre_id")) for a in albums)
         counts.pop(None, None)

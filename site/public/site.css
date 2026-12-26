@@ -147,6 +147,9 @@ body { font-size: 15px; }
 .day-name { text-transform: uppercase; letter-spacing: 0.14em; font-weight: 700; }
 .day-date { color: var(--tw-dim); letter-spacing: 0.04em; }
 
+/* a day too far off screen to be drawn yet (app.js): --n shows at the usual height */
+.rows:empty { height: calc(var(--n) * var(--row-h, 60px)); }
+
 .show {
   display: grid;
   grid-template-columns: 6ch minmax(0, 1fr) 5.5rem 13.5rem 7rem;
