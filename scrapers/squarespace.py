@@ -2,7 +2,7 @@
 
 Any Squarespace events page answers `?format=json` with an "upcoming" list
 (title, startDate in epoch milliseconds, fullUrl, an HTML excerpt), so one
-scraper covers every venue built on it. Used for Sound Room (Oakland).
+scraper covers every venue built on it (Biscuits & Blues, Sound Room, Swig).
 Titles are kept whole: small rooms bill one act per night, and names like
 "Jules Leyhe & The Family Jules" must not split. (Ported from the Boston
 calendar's scrapers/squarespace.py.)
@@ -20,8 +20,14 @@ from models import Event
 from .base import BaseScraper
 
 LOCAL_TZ = ZoneInfo("America/Los_Angeles")
-# Calendar placeholders that aren't shows
-SKIP_TITLES = re.compile(r"\b(private event|closed)\b", re.I)
+# Calendar placeholders, and a bar's art nights and signings, that aren't shows
+SKIP_TITLES = re.compile(
+    r"\b(private event|closed|book signing"
+    r"|(opening|closing) (reception|ceremony|exhibit(ion)?))\b",
+    re.I,
+)
+# Swig bills "SATURDAY: CSHAY"; the act is what follows the day
+DAY_PREFIX = re.compile(r"^(mon|tues|wednes|thurs|fri|satur|sun)day:\s*(?=\S)", re.I)
 
 
 class SquarespaceScraper(BaseScraper):
@@ -40,6 +46,7 @@ class SquarespaceScraper(BaseScraper):
 
     def _to_event(self, item: dict) -> Optional[Event]:
         title = self.clean_text(html.unescape(item.get("title") or "")).strip("* ")
+        title = DAY_PREFIX.sub("", title)
         start = item.get("startDate")
         if (
             not title

@@ -115,6 +115,8 @@ def parse_listings(html: str, scraper: BaseScraper) -> List[Listing]:
 
         price_text = scraper.clean_text(cells[3].get_text(" "))
         price = price_text.split("|")[0].strip() or None
+        if price and re.fullmatch(r"\d+\+|all ages", price, re.I):
+            price = None  # only the age limit is listed
         tags = tuple(
             t.strip() for t in scraper.clean_text(cells[2].get_text(" ")).split(",")
         )
