@@ -427,8 +427,52 @@
     paintPlays();
   });
 
+  // Only the days near the screen hold their rows; the rest are empty boxes of about the
+  // right height (.rows:empty in site.css), filled as they come near and emptied again
+  // once far away. Drawing every show at once froze phones on each filter change.
+  const NEAR = 2000; // px above and below the screen
+  let days = []; // the shows of each day on the list, by its section's data-i
+
+  function fillDay(rows) {
+    if (rows.firstChild) return;
+    rows.innerHTML = days[rows.dataset.i].map(showHtml).join("");
+    rows.style.height = "";
+  }
+
+  function emptyDay(rows) {
+    if (!rows.firstChild || rows.contains(document.activeElement)) return;
+    rows.style.height = `${rows.offsetHeight}px`;
+    rows.textContent = "";
+  }
+
+  const nearby = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (target.isConnected) (isIntersecting ? fillDay : emptyDay)(target);
+      }
+    },
+    { rootMargin: `${NEAR}px 0px` },
+  );
+
+  // The first fill after a render is done here, not by the observer, so no blank frame shows.
+  function watchDays() {
+    let height = 0, count = 0;
+    for (const rows of el.list.querySelectorAll(".rows")) {
+      const box = rows.getBoundingClientRect();
+      if (box.top < innerHeight + NEAR && box.bottom > -NEAR) {
+        fillDay(rows);
+        height += rows.offsetHeight;
+        count += days[rows.dataset.i].length;
+      }
+      nearby.observe(rows);
+    }
+    if (count) el.list.style.setProperty("--row-h", `${(height / count).toFixed(1)}px`);
+  }
+
   function renderList(today) {
     const shown = matches(today);
+    nearby.disconnect();
+    days = [];
     if (!shown.length) {
       el.list.innerHTML =
         `<p class="empty">No shows match. <button type="button" class="textbtn" data-action="reset">clear filters</button></p>`;
@@ -445,11 +489,12 @@
         `<section class="day-group"><h2 class="day"><span class="day-name">${esc(label.name)}</span>` +
         `<span class="day-date">${esc(label.date)}</span></h2>`,
       );
-      for (let k = i; k < j; k++) parts.push(showHtml(shown[k]));
-      parts.push(`</section>`);
+      parts.push(`<div class="rows" data-i="${days.length}" style="--n:${j - i}"></div></section>`);
+      days.push(shown.slice(i, j));
       i = j;
     }
     el.list.innerHTML = parts.join("");
+    watchDays();
     return shown;
   }
 
