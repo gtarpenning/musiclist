@@ -16,6 +16,7 @@ from scrapers.nineteenhz import (  # noqa: E402
     LISTING_URL,
     NineteenHzScraper,
     fill_prices,
+    fill_times,
     parse_listings,
     same_venue,
     venue_key,
@@ -199,6 +200,16 @@ class FillPricesTest(unittest.TestCase):
         other = show("DNA Lounge", monday, ["Touring Band"])
         self.assertEqual(fill_prices([guild, other], self.listings), 1)
         self.assertEqual((guild.cost, other.cost), ("$5 b4 1030/$8", None))
+
+    def test_fills_missing_start_times(self):
+        deep = show("Public Works", date(2026, 11, 27), ["Mira Kalix"])
+        timed = show("Public Works", date(2026, 11, 27), ["Mira Kalix"])
+        late = show("Audio Nightclub", date(2026, 11, 28), ["Afters"])
+        deep.time = late.time = None
+        fill_times([deep, late], self.listings)
+        self.assertEqual(deep.time, time(22, 0))
+        self.assertIsNone(late.time)  # a 1am start is dated to the next day
+        self.assertEqual(fill_times([timed], self.listings), 0)
 
     def test_keeps_existing_prices(self):
         e = show("The Great Northern", date(2026, 11, 28), ["Polyglamorous"], "$22")

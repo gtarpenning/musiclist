@@ -23,6 +23,7 @@ from scrapers.dice import DiceScraper
 from scrapers.gray_area import GrayAreaScraper
 from scrapers.jsonld import JsonLdScraper
 from scrapers.seetickets import SeeTicketsScraper
+from scrapers.midway import MidwayScraper
 from scrapers.squarespace import SquarespaceScraper
 from scrapers.ticketweb import TicketWebScraper
 from scrapers.uc_theatre import UCTheatreScraper
@@ -301,6 +302,8 @@ class DiceTest(unittest.TestCase):
         self.assertEqual((e.date, e.time), (date(2026, 12, 1), time(19, 30)))
         self.assertEqual(e.cost, "$15-$20")
         self.assertIsNone(s._to_event({**item, "flags": ["cancelled"]}))
+        linkout = {**item, "url": None, "external_url": "https://tixr.com/e/1"}
+        self.assertEqual(s._to_event(linkout).url, "https://tixr.com/e/1")
 
 
 CAFE_PAGE = """
@@ -310,6 +313,60 @@ CAFE_PAGE = """
 <li class="bill-card" data-room="sah"><time class="bill-card__date" datetime="2026-11-21T19:00:00-08:00"></time>
   <h3 class="bill-card__name"><a href="/shows/b">Hall Act</a></h3></li>
 """
+
+
+MIDWAY_PAGE = """
+<li data-cr-event-item data-cr-room="RiDE"><time class="event-row__full-date">Feb 26, 2027</time>
+  <p class="event-row__stamp">RiDE / 9:00 PM / 21+</p>
+  <h3 class="event-row__name"><a href="/events/daily-bread">Daily Bread - Vanishing Point Tour</a></h3>
+  <span class="event-price">From $32.35</span></li>
+<li data-cr-event-item data-cr-room="Pier 80 Warehouse"><time class="event-row__full-date">Dec 31, 2026</time>
+  <p class="event-row__stamp">Pier 80 Warehouse / 5:00 PM / 18+</p>
+  <h3 class="event-row__name"><a href="/events/kali">Kali Uchis NYE</a></h3></li>
+<li data-cr-event-item data-cr-room="The SF Mint"><time class="event-row__full-date">May 29, 2027</time>
+  <h3 class="event-row__name"><a href="/events/mk">MK @ The SF Mint</a></h3></li>
+"""
+
+
+class MidwayTest(unittest.TestCase):
+    def test_rows_and_rooms_elsewhere(self):
+        s = MidwayScraper(venue("The Midway", "https://themidwaysf.com"))
+        bread, kali = s.parse_events(MIDWAY_PAGE)
+        self.assertEqual(bread.artists, ["Daily Bread"])
+        self.assertEqual((bread.date, bread.time), (date(2027, 2, 26), time(21, 0)))
+        self.assertEqual(bread.cost, "$32.35")
+        self.assertEqual(bread.url, "https://themidwaysf.com/events/daily-bread")
+        self.assertEqual(kali.artists, ["Kali Uchis NYE (at Pier 80 Warehouse)"])
+        self.assertIsNone(kali.cost)
+
+
+class NotAShowTest(unittest.TestCase):
+    def test_placeholders_are_dropped(self):
+        s = PlainScraper(venue())
+        make = lambda t: s.make_event(date(2027, 1, 1), None, [t], "https://x.example")
+        for title in (
+            "Closed for the Holiday",
+            "CLOSED - Merry Christmas",
+            "Closed",
+            "** Private Event **",
+            "strongboi – MOVED TO CASTRO THEATRE",
+            "Two Gallants: Two-Day Pass",
+            "*2-DAY PASS* JONATHAN RICHMAN",
+            "An Evening With They Might Be Giants: 3 Show Ticket",
+        ):
+            self.assertIsNone(make(title), title)
+        for title in ("Closed Casket", "Closed Eye Visuals", "The Moved", "Day Pass"):
+            self.assertIsNotNone(make(title), title)
+
+    def test_one_show_on_sale_twice_is_kept_once(self):
+        s = PlainScraper(venue())
+        make = lambda hour, url: s.make_event(
+            date(2027, 1, 15), time(hour, 30) if hour else None, ["Act"], url
+        )
+        kept = s.dedupe_events(
+            [make(21, "/1"), make(21, "/2"), make(18, "/early"), make(None, "/3")]
+        )
+        self.assertEqual([e.url for e in kept], ["/1", "/early", "/3"])
 
 
 class CafeDuNordTest(unittest.TestCase):

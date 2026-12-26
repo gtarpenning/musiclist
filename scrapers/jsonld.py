@@ -1,8 +1,8 @@
 """schema.org Event data embedded as JSON-LD.
 
 The most drift-resistant source there is: sites keep it valid for search
-engines through redesigns. Used for The Midway, The Fillmore and The
-Masonic.
+engines through redesigns. Used for The Fillmore, The Masonic and
+Cornerstone.
 """
 
 import json
@@ -18,7 +18,7 @@ from .base import BaseScraper
 
 # Bundles and upsells that Live Nation lists alongside real shows
 SKIP_NAMES = re.compile(
-    r"\b(parking|upgrade|add[- ]?on|package|multi[- ]?show|gift card|merch)\b|\(\d+\)\s*show ticket",
+    r"\b(parking|upgrade|add[- ]?on|package|multi[- ]?show|gift card|merch)\b|\(?\d+\)?[- ]*(show|day|night) (ticket|pass)",
     re.I,
 )
 STATUS_SKIP = ("EventCancelled",)

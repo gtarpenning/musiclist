@@ -26,6 +26,7 @@ from scrapers import (
     GrayAreaScraper,
     ICalScraper,
     JsonLdScraper,
+    MidwayScraper,
     NineteenHzScraper,
     PublicWorksScraper,
     RegencyBallroomScraper,
@@ -149,8 +150,8 @@ VENUES_CONFIG = [
         "area": "Dogpatch",
         "kind": "club",
         "base_url": "https://themidwaysf.com",
-        "calendar_path": "/events/",
-        "scraper_class": JsonLdScraper,
+        "calendar_path": "/events",
+        "scraper_class": MidwayScraper,
     },
     # --- DICE widget -------------------------------------------------------
     {

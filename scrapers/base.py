@@ -45,6 +45,14 @@ ANCHOR_LOOKBACK = timedelta(days=90)
 # Within an ordered listing, a step back larger than this is a year wrap
 ORDER_BACKSTEP = timedelta(days=45)
 # Field labels some ticketing plugins leave on the support line
+# Calendar entries that aren't a show here: "Closed for the Holiday", "CLOSED - Merry
+# Christmas" (anchored, so acts like "Closed Casket" pass), a show that left for another
+# room ("X - MOVED TO CASTRO THEATRE"), and a run's combined ticket ("X: Two-Day Pass").
+NOT_A_SHOW = re.compile(
+    r"^\W*(private (event|party)\b|closed\s*(\W*$|[-–—:!]|(for|on|today|tonight|early)\b))"
+    r"|\bmoved to\b|\b(\d|two|three|four)[- ](day|night|show) (pass|ticket)\b",
+    re.I,
+)
 SUPPORT_LABEL = re.compile(r"^(supporting talent|support|special guests?)\s*:\s*", re.I)
 
 MONTHS = {
@@ -169,14 +177,19 @@ class BaseScraper(ABC):
 
     @staticmethod
     def dedupe_events(events: Iterable[Event]) -> List[Event]:
-        """Drop repeated listings (many pages render the same show in several widgets)."""
+        """Drop repeated listings: the same show in several widgets, or on sale twice
+        (two ticket pages for one act at one time). Early and late shows are both kept.
+        """
         seen = set()
         unique = []
         for event in events:
-            key = (event.date, event.url, event.artists_display.lower())
-            if key in seen:
+            act = event.artists_display.lower()
+            keys = {(event.date, event.url, act)}
+            if event.time:
+                keys.add((event.date, event.time, act))
+            if keys & seen:
                 continue
-            seen.add(key)
+            seen |= keys
             unique.append(event)
         return unique
 
@@ -202,7 +215,7 @@ class BaseScraper(ABC):
         if isinstance(artists, str):
             artists = [artists]
         artists = self.dedupe_artists(a for a in (artists or []) if a)
-        if not artists:
+        if not artists or NOT_A_SHOW.search(artists[0]):
             return None
         try:
             return Event(

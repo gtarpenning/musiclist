@@ -24,6 +24,7 @@ from .cafe_du_nord import CafeDuNordScraper, SwedishAmericanHallScraper
 from .bill_graham import AnotherPlanetScraper
 from .folsom_1015 import Folsom1015Scraper
 from .dna_lounge import DnaLoungeScraper
+from .midway import MidwayScraper
 from .nineteenhz import NineteenHzScraper
 from .yoshis import YoshisScraper
 from .uc_theatre import UCTheatreScraper
@@ -54,6 +55,7 @@ __all__ = [
     "AnotherPlanetScraper",
     "Folsom1015Scraper",
     "DnaLoungeScraper",
+    "MidwayScraper",
     "NineteenHzScraper",
     "YoshisScraper",
     "UCTheatreScraper",

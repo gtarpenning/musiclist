@@ -73,7 +73,12 @@ class DiceScraper(BaseScraper):
         ]
         artists = [name] + extras
         return self.make_event(
-            event_date, event_time, artists, item.get("url"), self._price(item)
+            event_date,
+            event_time,
+            artists,
+            # "linkout" shows are ticketed elsewhere and have no DICE page
+            item.get("url") or item.get("external_url") or self.find_calendar_url(),
+            self._price(item),
         )
 
     @staticmethod
