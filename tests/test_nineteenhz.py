@@ -83,6 +83,11 @@ class ParseTest(unittest.TestCase):
         )
         self.assertIsNone(self.listings[4].price)
 
+    def test_age_limit_alone_is_not_a_price(self):
+        for age in ("21+", "All Ages"):
+            page = PAGE.replace("<td>$20 b4 11 / $30 | 21+</td>", f"<td>{age}</td>")
+            self.assertIsNone(parse_listings(page, scraper())[0].price)
+
     def test_venue_names(self):
         self.assertEqual(
             venue_key("The Great American Music Hall (San Francisco)"),

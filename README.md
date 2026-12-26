@@ -34,7 +34,7 @@ Data (events, pins, stars, page cache) lives in `~/.musiclist`; set
 
 ## Venues
 
-55 venues (46 in San Francisco, 9 in the East Bay), most read through the ticketing
+57 venues (48 in San Francisco, 9 in the East Bay), most read through the ticketing
 platform the venue's own site uses:
 
 | Platform | Venues |
@@ -44,7 +44,7 @@ platform the venue's own site uses:
 | schema.org JSON-LD | The Fillmore, The Masonic, The Midway, Cornerstone (Berkeley, its Prekindle page) |
 | DICE widget | Kilowatt, The Knockout, Halcyon |
 | Another Planet | Bill Graham Civic, Castro Theatre, Fox Theater (Oakland), Greek Theatre (Berkeley) |
-| Squarespace JSON | Biscuits & Blues, Sound Room (Oakland) |
+| Squarespace JSON | Biscuits & Blues, Swig, Sound Room (Oakland) |
 | VenuePilot | Ashkenaz (Berkeley), Ivy Room (Albany) |
 | Turntable Tickets | Black Cat |
 | The Events Calendar (WordPress) | Mr. Tipple's |
@@ -52,7 +52,7 @@ platform the venue's own site uses:
 | iCal feed | El Rio (its Tockify calendar's subscribe link) |
 | SF War Memorial calendar | Davies Symphony Hall, Herbst Theatre |
 | Venue sites | Café du Nord, Swedish American Hall, The Warfield, The Regency Ballroom, Bottom of the Hill, Public Works, 1015 Folsom, DNA Lounge, Audio, Boom Boom Room, Gray Area, Yoshi's (Oakland), UC Theatre (Berkeley) |
-| [19hz.info](https://19hz.info/eventlisting_BayArea.php) | The Great Northern, Monarch, F8, Underground SF, The Foundry, Cat Club, The Stud, Madarae, Hawthorn, 715 Harrison, Arcana (clubs with no scrapable calendar of their own) |
+| [19hz.info](https://19hz.info/eventlisting_BayArea.php) | The Great Northern, Monarch, F8, Underground SF, The Foundry, Cat Club, The Stud, Madarae, Hawthorn, 715 Harrison, Arcana, Phonobar (clubs with no scrapable calendar of their own) |
 
 The website also takes prices from 19hz.info for shows whose venue page lists none
 (Public Works sells through Tixr, which blocks scripts; DNA Lounge and The Independent

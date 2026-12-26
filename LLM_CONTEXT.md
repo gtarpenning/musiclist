@@ -1,7 +1,7 @@
 # LLM Context - SF Music Calendar
 
 ## Project Overview
-Multi-venue music event scraper for San Francisco (plus a few East Bay venues). Scrapes 55 venues → SQLite → Rich terminal UI with date filtering, event pinning and venue starring. Pip package (`sf-music-calendar`) with a global `music` command.
+Multi-venue music event scraper for San Francisco (plus a few East Bay venues). Scrapes 57 venues → SQLite → Rich terminal UI with date filtering, event pinning and venue starring. Pip package (`sf-music-calendar`) with a global `music` command.
 
 ## Architecture
 
@@ -56,7 +56,7 @@ UNIQUE: (venue_id, date, artists, url)
 | `JsonLdScraper` | schema.org Event JSON-LD | skips parking/upgrades/cancelled; `location_filter` attribute available |
 | `DiceScraper` | DICE event-list widget | reads the widget config embedded in the venue page, then pages the same partner API the widget calls |
 | `RockhouseScraper` | Rockhouse Partners WP plugin | |
-| `SquarespaceScraper` | Squarespace events collection | `?format=json`; skips private events |
+| `SquarespaceScraper` | Squarespace events collection | `?format=json`; skips private events, art receptions and book signings; drops a "SATURDAY:" prefix |
 | `TurntableScraper` | Turntable Tickets storefront | `/api/performance/?booking=true&pagination=false`, the call the storefront makes; links to `/p/<id>`; sets kept once a night |
 | `TribeEventsScraper` | WordPress + The Events Calendar | `/wp-json/tribe/events/v1/events`, 50 a page; sets kept once a night |
 | `SimpleEventsScraper` | WordPress.com + Simple Events | `/wp-json/wp/v2/se-event`, newest 100 posts; start in `meta.se_event_date_start` (Unix) |
@@ -66,7 +66,7 @@ UNIQUE: (venue_id, date, artists, url)
 
 Venue-specific: Café du Nord / Swedish American Hall (one page, `data-room`), Another Planet (`bill_graham.py`; also the Castro's newer `article.event` build), 1015 Folsom, DNA Lounge (monthly calendar pages), Public Works, Warfield, Regency, Bottom of the Hill, Audio, Gray Area, UC Theatre (Webflow tiles), Yoshi's.
 
-`nineteenhz.py` reads 19hz.info's Bay Area listing (one volunteer-run page; `NineteenHzScraper.fetch_page` fetches it once per process, shared by every caller). `NineteenHzScraper` gives eleven SF clubs (The Great Northern, Monarch, F8, Underground SF, The Foundry, ...) their dated shows (config `home_url` is what the site links to; a venue named differently on 19hz needs an `ALIASES` entry, e.g. "Underground"). A party listed twice in different words (same night, half the distinctive title words shared) is kept once. `fill_prices()` prices shows our scrapers found without one: same venue (named rooms count), same night (a listing starting before 6am also covers the night before), then a unique best match on distinctive title words, or each side having exactly one show that night. Weekly nights need the title match.
+`nineteenhz.py` reads 19hz.info's Bay Area listing (one volunteer-run page; `NineteenHzScraper.fetch_page` fetches it once per process, shared by every caller). `NineteenHzScraper` gives twelve SF clubs (The Great Northern, Monarch, F8, Underground SF, The Foundry, ...) their dated shows (config `home_url` is what the site links to; a venue named differently on 19hz needs an `ALIASES` entry, e.g. "Underground"). A party listed twice in different words (same night, half the distinctive title words shared) is kept once. `fill_prices()` prices shows our scrapers found without one: same venue (named rooms count), same night (a listing starting before 6am also covers the night before), then a unique best match on distinctive title words, or each side having exactly one show that night. Weekly nights need the title match.
 
 ### BaseScraper helpers
 - `scrape()` raises `ScrapeError` on fetch failure; `get_events()` swallows it and returns `[]`

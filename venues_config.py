@@ -299,6 +299,15 @@ VENUES_CONFIG = [
         "calendar_path": "/find-a-show",
         "scraper_class": SquarespaceScraper,
     },
+    {
+        # posts about a week ahead
+        "name": "Swig",
+        "area": "Union Square",
+        "kind": "bar",
+        "base_url": "https://www.swigbar.com",
+        "calendar_path": "/entertainment",
+        "scraper_class": SquarespaceScraper,
+    },
     # SF jazz clubs, read from the data their own calendars load (the sites
     # themselves sit behind SiteGround's bot check some days)
     {
@@ -465,6 +474,15 @@ VENUES_CONFIG = [
         "base_url": "https://19hz.info",
         "calendar_path": "/eventlisting_BayArea.php",
         "home_url": "https://www.arcanasf.com/",
+        "scraper_class": NineteenHzScraper,
+    },
+    {
+        "name": "Phonobar",
+        "area": "Hayes Valley",
+        "kind": "bar",
+        "base_url": "https://19hz.info",
+        "calendar_path": "/eventlisting_BayArea.php",
+        "home_url": "https://phonobarsf.com/",
         "scraper_class": NineteenHzScraper,
     },
     # --- East Bay ------------------------------------------------------------

@@ -378,6 +378,26 @@ class SquarespaceTest(unittest.TestCase):
         self.assertEqual(e.url, "https://www.soundroom.org/events/jules")
         self.assertEqual(e.cost, "$25")
 
+    def test_day_prefix_and_non_shows(self):
+        s = SquarespaceScraper(venue("Swig", "https://www.swigbar.com"))
+        titles = [
+            "SATURDAY: CSHAY",
+            "SUNDAY: Blues Jam",
+            "Sunday Swing Band",
+            "CLOSED FOR A PRIVATE EVENT",
+            "SUNDAY: CLOSING EXHIBIT",
+            "Opening Reception: Interior Motives by Dylan Clendenin",
+            "Dirty Donny Book Signing & Poster Pop-Up",
+        ]
+        items = [
+            {"title": t, "startDate": 1795910400000, "fullUrl": f"/entertainment/{i}"}
+            for i, t in enumerate(titles)
+        ]
+        self.assertEqual(
+            [e.artists for e in s.parse_items(items) if e],
+            [["CSHAY"], ["Blues Jam"], ["Sunday Swing Band"]],
+        )
+
 
 YOSHIS_LIST = """
 <ul class="eventListings">
