@@ -46,7 +46,7 @@
   let counts = []; // upcoming shows per venue
   let generated = null;
   let playlist = null; // {name, url} of the weekly Spotify playlist, when there is one
-  let tracks = new Map(); // headliner -> [Spotify track id, ISRC], for previews
+  let tracks = new Map(); // headliner -> [Spotify track id, ISRC, Deezer track id], for previews
   let calMonth = null; // "YYYY-MM" shown in the date picker
   let openPanel = null; // a PANELS key or null
 
@@ -276,9 +276,10 @@
 
   // ── previews ───────────────────────────────────────────
   // Spotify gives this app no previews, so a headliner the playlist matched plays
-  // Deezer's 30-second clip of the same recording, found by ISRC. Deezer's API sends no
+  // Deezer's 30-second clip of the same recording, found by ISRC. Other headliners have
+  // only a Deezer track, found by name (site/previews.py). Deezer's API sends no
   // CORS headers (hence JSONP), and its clip links expire within minutes, so they are
-  // looked up on click. With no clip, the button opens the track in Spotify instead.
+  // looked up on click. With no clip, the button opens Spotify instead.
 
   // The button is a disc whose icon site.css draws from data-state: a triangle (idle), a
   // spinning dotted ring (loading), or a square with a progress ring (playing).
@@ -303,7 +304,7 @@
   // and "A/ B + C" or "A feat B" searches its first act. A long name left over is an
   // event title, not an act (as in site/playlist.py's searchable()), so it gets no link.
   function spotifyHtml(artist) {
-    const t = tracks.get(artist);
+    const t = tracks.get(artist)?.[0];
     const act = artist
       .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
       .replace(/[\s–—-]*\b(?:early|late)\s+show\b.*$/i, "")
@@ -311,7 +312,7 @@
       .replace(/\s+/g, " ").trim();
     const words = act.split(" ").length;
     if (!t && (!act || act === "TBA" || act.length > 60 || words > 6)) return "";
-    const [kind, ref] = t ? ["track", t[0]] : ["search", act];
+    const [kind, ref] = t ? ["track", t] : ["search", act];
     const web = `https://open.spotify.com/${kind}/${encodeURIComponent(ref)}`;
     const app = `spotify:${kind}:${encodeURIComponent(ref)}`;
     const label = t ? `Open ${artist}'s song in Spotify` : `Search Spotify for ${act}`;
@@ -362,7 +363,7 @@
     }
   }
 
-  function deezerClip(isrc) {
+  function deezerClip(ref) {
     return new Promise((resolve, reject) => {
       const cb = `deezerClip${++jsonp}`;
       const script = document.createElement("script");
@@ -375,12 +376,13 @@
       const timer = setTimeout(() => done(null), 8000);
       window[cb] = (track) => done(typeof track?.preview === "string" && /^https:\/\//.test(track.preview) ? track.preview : null);
       script.onerror = () => done(null);
-      script.src = `https://api.deezer.com/track/isrc:${encodeURIComponent(isrc)}?output=jsonp&callback=${cb}`;
+      script.src = `https://api.deezer.com/track/${ref}?output=jsonp&callback=${cb}`;
       document.head.appendChild(script);
     });
   }
 
-  const openSpotify = (id) => window.open(`https://open.spotify.com/track/${encodeURIComponent(id)}`, "_blank", "noopener");
+  const openSpotify = (id, artist) => window.open(
+    `https://open.spotify.com/${id ? "track" : "search"}/${encodeURIComponent(id || artist)}`, "_blank", "noopener");
 
   async function togglePreview(artist) {
     const again = stateOf(artist) !== "idle";
@@ -388,15 +390,16 @@
     preview = null;
     paintPlays();
     if (again) return;
-    const [id, isrc] = tracks.get(artist);
-    if (!isrc) return openSpotify(id);
+    const [id, isrc, deezer] = tracks.get(artist);
+    const ref = isrc ? `isrc:${encodeURIComponent(isrc)}` : encodeURIComponent(deezer || "");
+    if (!ref) return openSpotify(id, artist);
     const mine = (preview = { artist, state: "loading" });
     paintPlays();
     // iOS lets a media element play only from a tap; start this one now, while it is one.
     audio.src = SILENCE;
     audio.play().catch(() => {});
     try {
-      const url = await deezerClip(isrc);
+      const url = await deezerClip(ref);
       if (preview !== mine) return; // another button was tapped meanwhile
       audio.src = url;
       await audio.play();
@@ -407,7 +410,7 @@
       if (preview !== mine) return;
       preview = null;
       paintPlays();
-      openSpotify(id);
+      openSpotify(id, artist);
     }
   }
 
@@ -790,7 +793,7 @@
       const data = await res.json();
       generated = data.generated;
       playlist = data.playlist || null;
-      tracks = new Map(Object.entries(data.tracks || {}).filter(([, t]) => Array.isArray(t) && t[0]));
+      tracks = new Map(Object.entries(data.tracks || {}).filter(([, t]) => Array.isArray(t) && (t[0] || t[2])));
       venues = data.venues.map((v) => {
         const city = v.city || "San Francisco";
         return { ...v, city, cityKey: cityKey(city), kind: v.kind in KINDS ? v.kind : "other", slug: slug(v.name) };

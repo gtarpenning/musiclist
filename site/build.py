@@ -259,10 +259,22 @@ def export(configs, db: Database, results, listings=(), look_up_genres=False) ->
         gn.Deezer() if look_up_genres else None,
         log=log,
     )
+    data_dir = db.db_path.parent
+    tracks = track_links(events, data_dir / "spotify-tracks.json")
+    pv = site_module("previews")
+    songs = pv.songs(
+        events,
+        genres,
+        tracks,
+        data_dir / pv.CACHE_NAME,
+        pv.client() if look_up_genres else None,
+        log=log,
+    )
+    tracks.update({head: [None, None, song] for head, song in songs.items()})
     return {
         "generated": datetime.now().astimezone().isoformat(timespec="minutes"),
         "playlist": playlist_link(),
-        "tracks": track_links(events, db.db_path.parent / "spotify-tracks.json"),
+        "tracks": tracks,
         "venues": venues,
         "events": [
             {

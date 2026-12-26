@@ -64,6 +64,7 @@ KEEP = (
     "spotify-tracks.json",
     "spotify-playlist.json",
     "artist-genres.json",
+    "deezer-previews.json",
     "last-run.json",
 )
 LOGIN_KEY = "spotify-login"
