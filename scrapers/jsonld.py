@@ -1,8 +1,8 @@
 """schema.org Event data embedded as JSON-LD.
 
 The most drift-resistant source there is: sites keep it valid for search
-engines through redesigns. Used for The Fillmore, The Masonic and
-Cornerstone.
+engines through redesigns. Used for Cornerstone, and by LiveNationScraper for
+The Fillmore and The Masonic.
 """
 
 import json
@@ -90,9 +90,16 @@ class JsonLdScraper(BaseScraper):
             name,
             flags=re.I,
         )
-        artists = [headline.strip() or name]
         performers = item.get("performer") or []
         performers = performers if isinstance(performers, list) else [performers]
+        lead = performers[0] if performers else None
+        lead = lead.get("name") if isinstance(lead, dict) else lead
+        # "DIIV: ZIRP! The World" by DIIV -> "DIIV"
+        if isinstance(lead, str) and re.match(
+            re.escape(lead.strip()) + r"(\s*:|\s+[-–—])\s", headline, re.I
+        ):
+            headline = headline[: len(lead.strip())]
+        artists = [headline.strip() or name]
         for p in performers:
             pname = p.get("name") if isinstance(p, dict) else p
             if isinstance(pname, str) and pname.strip().lower() not in headline.lower():

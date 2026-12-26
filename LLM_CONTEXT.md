@@ -54,6 +54,7 @@ UNIQUE: (venue_id, date, artists, url)
 | `TicketWebScraper` | TicketWeb WP plugin (`div.tw-section`) | follows `a.next.page-numbers`; yearless dates resolved in listing order |
 | `SeeTicketsScraper` | SeeTickets WP plugin | month grids are the full source; list cards add price/support; skips private and cancelled |
 | `JsonLdScraper` | schema.org Event JSON-LD | skips parking/upgrades/cancelled; `location_filter` attribute available |
+| `LiveNationScraper` | Next.js data on `/shows` (JSON-LD fallback), then `/shows/calendar/YYYY-MM` | `/shows` stops at 36 events; month pages are read only when it is full, and one refusal ends them |
 | `DiceScraper` | DICE event-list widget | reads the widget config embedded in the venue page, then pages the same partner API the widget calls |
 | `RockhouseScraper` | Rockhouse Partners WP plugin | |
 | `SquarespaceScraper` | Squarespace events collection | `?format=json`; skips private events, art receptions and book signings; drops a "SATURDAY:" prefix |

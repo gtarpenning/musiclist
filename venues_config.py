@@ -26,6 +26,7 @@ from scrapers import (
     GrayAreaScraper,
     ICalScraper,
     JsonLdScraper,
+    LiveNationScraper,
     MidwayScraper,
     NineteenHzScraper,
     PublicWorksScraper,
@@ -135,7 +136,7 @@ VENUES_CONFIG = [
         "kind": "mid",
         "base_url": "https://www.thefillmore.com",
         "calendar_path": "/shows",
-        "scraper_class": JsonLdScraper,
+        "scraper_class": LiveNationScraper,
     },
     {
         "name": "The Masonic",
@@ -143,7 +144,7 @@ VENUES_CONFIG = [
         "kind": "large",
         "base_url": "https://www.sfmasonic.com",
         "calendar_path": "/shows",
-        "scraper_class": JsonLdScraper,
+        "scraper_class": LiveNationScraper,
     },
     {
         "name": "The Midway",

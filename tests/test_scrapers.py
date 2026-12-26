@@ -22,6 +22,7 @@ from scrapers.cafe_du_nord import CafeDuNordScraper, SwedishAmericanHallScraper
 from scrapers.dice import DiceScraper
 from scrapers.gray_area import GrayAreaScraper
 from scrapers.jsonld import JsonLdScraper
+from scrapers.livenation import PAGE_LIMIT, LiveNationScraper
 from scrapers.seetickets import SeeTicketsScraper
 from scrapers.midway import MidwayScraper
 from scrapers.squarespace import SquarespaceScraper
@@ -283,6 +284,95 @@ class JsonLdTest(unittest.TestCase):
         self.assertEqual(e.artists, ["Star Act", "Support Act"])
         self.assertEqual((e.date, e.time), (date(2026, 12, 12), time(20, 0)))
         self.assertEqual(e.cost, "$45-$89.50")
+
+
+class LiveNationTest(unittest.TestCase):
+    @staticmethod
+    def month_page(*shows):
+        records = [
+            {
+                "event_data_type": "discovery",
+                "name": name,
+                "url": f"https://tm.example/{name}",
+                "datetime_local": f"{day}T{clock}-07:00",
+                "status_code": status,
+                "artists": [{"name": a} for a in acts],
+            }
+            for name, day, clock, status, acts in shows
+        ]
+        data = '1f:["$",{"data":%s}]' % json.dumps(records, separators=(",", ":"))
+        # Next.js splits its data across pushes at arbitrary points
+        cut = len(data) // 2
+        return "".join(
+            f"<script>self.__next_f.push([1,{json.dumps(part)}])</script>"
+            for part in (data[:cut], data[cut:])
+        )
+
+    def scraper(self, listed, months):
+        s = LiveNationScraper(venue())
+        items = [
+            {
+                "@type": "MusicEvent",
+                "name": f"Act {i}",
+                "startDate": "2027-04-22T20:00:00",
+                "url": f"https://tm.example/Act {i}",
+            }
+            for i in range(listed)
+        ]
+        page = f'<script type="application/ld+json">{json.dumps(items)}</script>'
+        s.fetch_page = lambda url=None: page
+        self.asked = []
+
+        def fetch_month(month):
+            self.asked.append(f"{month:%Y-%m}")
+            if month not in months:
+                return ""
+            if months[month] is None:
+                raise ScrapeError("HTTP 429")
+            return months[month]
+
+        s.fetch_month = fetch_month
+        return s
+
+    def test_month_page(self):
+        page = self.month_page(
+            (
+                "An Evening with Wilco - 5 Show Ticket",
+                "2027-05-09",
+                "00:00:01",
+                "onsale",
+                ["Wilco"],
+            ),
+            (
+                "DIIV: ZIRP! The World ",
+                "2027-05-02",
+                "20:00:00",
+                "onsale",
+                ["DIIV", "deer park"],
+            ),
+            ("Off", "2027-05-03", "20:00:00", "cancelled", ["Off"]),
+        )
+        (e,) = LiveNationScraper(venue()).parse_events(page)
+        self.assertEqual((e.date, e.time), (date(2027, 5, 2), time(20, 0)))
+        self.assertEqual(e.artists, ["DIIV", "deer park"])
+
+    def test_full_listing_continues_into_later_months(self):
+        april = self.month_page(
+            ("Act 0", "2027-04-22", "20:00:00", "onsale", ["Act 0", "Opener"])
+        )
+        june = self.month_page(("Later", "2027-06-02", "20:00:00", "onsale", ["Later"]))
+        s = self.scraper(PAGE_LIMIT, {date(2027, 4, 1): april, date(2027, 6, 1): june})
+        events = s.scrape()
+        self.assertEqual(len(events), PAGE_LIMIT + 1)  # Act 0 isn't doubled
+        self.assertEqual(events[-1].artists, ["Later"])
+        self.assertEqual(self.asked[-1], "2027-08")  # two empty months end it
+
+    def test_short_listing_or_refusal_keeps_the_listing(self):
+        self.assertEqual(len(self.scraper(5, {}).scrape()), 5)
+        self.assertEqual(self.asked, [])
+        s = self.scraper(PAGE_LIMIT, {date(2027, 4, 1): None})
+        self.assertEqual(len(s.scrape()), PAGE_LIMIT)
+        self.assertEqual(self.asked, ["2027-04"])
 
 
 class DiceTest(unittest.TestCase):

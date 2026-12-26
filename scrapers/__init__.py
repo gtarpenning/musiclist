@@ -4,6 +4,7 @@ from .base import BaseScraper, ScrapeError
 from .ticketweb import TicketWebScraper
 from .seetickets import SeeTicketsScraper
 from .jsonld import JsonLdScraper
+from .livenation import LiveNationScraper
 from .dice import DiceScraper
 from .rockhouse import RockhouseScraper
 from .squarespace import SquarespaceScraper
@@ -36,6 +37,7 @@ __all__ = [
     "TicketWebScraper",
     "SeeTicketsScraper",
     "JsonLdScraper",
+    "LiveNationScraper",
     "DiceScraper",
     "RockhouseScraper",
     "SquarespaceScraper",

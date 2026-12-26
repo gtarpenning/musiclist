@@ -41,7 +41,8 @@ platform the venue's own site uses:
 | --- | --- |
 | TicketWeb plugin | The Independent, August Hall, Brick & Mortar, Neck of the Woods, Bimbo's 365 Club |
 | SeeTickets plugin | The Chapel, Rickshaw Stop, Hotel Utah Saloon, Great American Music Hall, Thee Stork Club (Oakland) |
-| schema.org JSON-LD | The Fillmore, The Masonic, Cornerstone (Berkeley, its Prekindle page) |
+| schema.org JSON-LD | Cornerstone (Berkeley, its Prekindle page) |
+| Live Nation (page data, then month pages) | The Fillmore, The Masonic |
 | DICE widget | Kilowatt, The Knockout, Halcyon |
 | Another Planet | Bill Graham Civic, Castro Theatre, Fox Theater (Oakland), Greek Theatre (Berkeley) |
 | Squarespace JSON | Biscuits & Blues, Swig, Sound Room (Oakland) |
