@@ -17,7 +17,7 @@ from models import Event
 
 from .base import BaseScraper
 
-MONTHS_AHEAD = 3
+MONTHS_AHEAD = 8  # it books about half a year out
 
 
 class DnaLoungeScraper(BaseScraper):

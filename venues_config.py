@@ -26,6 +26,8 @@ from scrapers import (
     GrayAreaScraper,
     ICalScraper,
     JsonLdScraper,
+    LiveNationScraper,
+    MidwayScraper,
     NineteenHzScraper,
     PublicWorksScraper,
     RegencyBallroomScraper,
@@ -134,7 +136,7 @@ VENUES_CONFIG = [
         "kind": "mid",
         "base_url": "https://www.thefillmore.com",
         "calendar_path": "/shows",
-        "scraper_class": JsonLdScraper,
+        "scraper_class": LiveNationScraper,
     },
     {
         "name": "The Masonic",
@@ -142,15 +144,15 @@ VENUES_CONFIG = [
         "kind": "large",
         "base_url": "https://www.sfmasonic.com",
         "calendar_path": "/shows",
-        "scraper_class": JsonLdScraper,
+        "scraper_class": LiveNationScraper,
     },
     {
         "name": "The Midway",
         "area": "Dogpatch",
         "kind": "club",
         "base_url": "https://themidwaysf.com",
-        "calendar_path": "/events/",
-        "scraper_class": JsonLdScraper,
+        "calendar_path": "/events",
+        "scraper_class": MidwayScraper,
     },
     # --- DICE widget -------------------------------------------------------
     {

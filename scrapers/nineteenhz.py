@@ -7,7 +7,8 @@ It is used two ways:
 
 - NineteenHzScraper reads a venue's calendar from 19hz, for clubs without a
   scrapable site of their own (The Great Northern, Monarch).
-- fill_prices() adds prices to shows our own scrapers found without one.
+- fill_prices() adds prices to shows our own scrapers found without one, and
+  fill_times() start times (DNA Lounge, Audio and 1015 Folsom list only dates).
   Tixr-ticketed venues such as Public Works answer scripts with a captcha;
   19hz lists the same shows with prices. site/genres.py reads the same
   shows' tags ("House, Tech House") through match_listings().
@@ -213,6 +214,20 @@ def fill_prices(events: Iterable[Event], listings: List[Listing]) -> int:
         events, [l for l in listings if l.price], lambda e: not e.cost
     ):
         event.cost = listing.price
+        filled += 1
+    return filled
+
+
+def fill_times(events: Iterable[Event], listings: List[Listing]) -> int:
+    """Set `time` on events whose venue page gives none, from matching 19hz listings.
+    Early-morning starts are skipped: 19hz may date them to the next day."""
+    filled = 0
+    for event, listing in match_listings(
+        events,
+        [l for l in listings if l.date and l.time and l.time.hour >= 6],
+        lambda e: not e.time,
+    ):
+        event.time = listing.time
         filled += 1
     return filled
 

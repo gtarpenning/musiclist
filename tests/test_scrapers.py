@@ -22,7 +22,9 @@ from scrapers.cafe_du_nord import CafeDuNordScraper, SwedishAmericanHallScraper
 from scrapers.dice import DiceScraper
 from scrapers.gray_area import GrayAreaScraper
 from scrapers.jsonld import JsonLdScraper
+from scrapers.livenation import PAGE_LIMIT, LiveNationScraper
 from scrapers.seetickets import SeeTicketsScraper
+from scrapers.midway import MidwayScraper
 from scrapers.squarespace import SquarespaceScraper
 from scrapers.ticketweb import TicketWebScraper
 from scrapers.uc_theatre import UCTheatreScraper
@@ -284,6 +286,95 @@ class JsonLdTest(unittest.TestCase):
         self.assertEqual(e.cost, "$45-$89.50")
 
 
+class LiveNationTest(unittest.TestCase):
+    @staticmethod
+    def month_page(*shows):
+        records = [
+            {
+                "event_data_type": "discovery",
+                "name": name,
+                "url": f"https://tm.example/{name}",
+                "datetime_local": f"{day}T{clock}-07:00",
+                "status_code": status,
+                "artists": [{"name": a} for a in acts],
+            }
+            for name, day, clock, status, acts in shows
+        ]
+        data = '1f:["$",{"data":%s}]' % json.dumps(records, separators=(",", ":"))
+        # Next.js splits its data across pushes at arbitrary points
+        cut = len(data) // 2
+        return "".join(
+            f"<script>self.__next_f.push([1,{json.dumps(part)}])</script>"
+            for part in (data[:cut], data[cut:])
+        )
+
+    def scraper(self, listed, months):
+        s = LiveNationScraper(venue())
+        items = [
+            {
+                "@type": "MusicEvent",
+                "name": f"Act {i}",
+                "startDate": "2027-04-22T20:00:00",
+                "url": f"https://tm.example/Act {i}",
+            }
+            for i in range(listed)
+        ]
+        page = f'<script type="application/ld+json">{json.dumps(items)}</script>'
+        s.fetch_page = lambda url=None: page
+        self.asked = []
+
+        def fetch_month(month):
+            self.asked.append(f"{month:%Y-%m}")
+            if month not in months:
+                return ""
+            if months[month] is None:
+                raise ScrapeError("HTTP 429")
+            return months[month]
+
+        s.fetch_month = fetch_month
+        return s
+
+    def test_month_page(self):
+        page = self.month_page(
+            (
+                "An Evening with Wilco - 5 Show Ticket",
+                "2027-05-09",
+                "00:00:01",
+                "onsale",
+                ["Wilco"],
+            ),
+            (
+                "DIIV: ZIRP! The World ",
+                "2027-05-02",
+                "20:00:00",
+                "onsale",
+                ["DIIV", "deer park"],
+            ),
+            ("Off", "2027-05-03", "20:00:00", "cancelled", ["Off"]),
+        )
+        (e,) = LiveNationScraper(venue()).parse_events(page)
+        self.assertEqual((e.date, e.time), (date(2027, 5, 2), time(20, 0)))
+        self.assertEqual(e.artists, ["DIIV", "deer park"])
+
+    def test_full_listing_continues_into_later_months(self):
+        april = self.month_page(
+            ("Act 0", "2027-04-22", "20:00:00", "onsale", ["Act 0", "Opener"])
+        )
+        june = self.month_page(("Later", "2027-06-02", "20:00:00", "onsale", ["Later"]))
+        s = self.scraper(PAGE_LIMIT, {date(2027, 4, 1): april, date(2027, 6, 1): june})
+        events = s.scrape()
+        self.assertEqual(len(events), PAGE_LIMIT + 1)  # Act 0 isn't doubled
+        self.assertEqual(events[-1].artists, ["Later"])
+        self.assertEqual(self.asked[-1], "2027-08")  # two empty months end it
+
+    def test_short_listing_or_refusal_keeps_the_listing(self):
+        self.assertEqual(len(self.scraper(5, {}).scrape()), 5)
+        self.assertEqual(self.asked, [])
+        s = self.scraper(PAGE_LIMIT, {date(2027, 4, 1): None})
+        self.assertEqual(len(s.scrape()), PAGE_LIMIT)
+        self.assertEqual(self.asked, ["2027-04"])
+
+
 class DiceTest(unittest.TestCase):
     def test_widget_config_and_event(self):
         s = DiceScraper(venue())
@@ -301,6 +392,8 @@ class DiceTest(unittest.TestCase):
         self.assertEqual((e.date, e.time), (date(2026, 12, 1), time(19, 30)))
         self.assertEqual(e.cost, "$15-$20")
         self.assertIsNone(s._to_event({**item, "flags": ["cancelled"]}))
+        linkout = {**item, "url": None, "external_url": "https://tixr.com/e/1"}
+        self.assertEqual(s._to_event(linkout).url, "https://tixr.com/e/1")
 
 
 CAFE_PAGE = """
@@ -310,6 +403,60 @@ CAFE_PAGE = """
 <li class="bill-card" data-room="sah"><time class="bill-card__date" datetime="2026-11-21T19:00:00-08:00"></time>
   <h3 class="bill-card__name"><a href="/shows/b">Hall Act</a></h3></li>
 """
+
+
+MIDWAY_PAGE = """
+<li data-cr-event-item data-cr-room="RiDE"><time class="event-row__full-date">Feb 26, 2027</time>
+  <p class="event-row__stamp">RiDE / 9:00 PM / 21+</p>
+  <h3 class="event-row__name"><a href="/events/daily-bread">Daily Bread - Vanishing Point Tour</a></h3>
+  <span class="event-price">From $32.35</span></li>
+<li data-cr-event-item data-cr-room="Pier 80 Warehouse"><time class="event-row__full-date">Dec 31, 2026</time>
+  <p class="event-row__stamp">Pier 80 Warehouse / 5:00 PM / 18+</p>
+  <h3 class="event-row__name"><a href="/events/kali">Kali Uchis NYE</a></h3></li>
+<li data-cr-event-item data-cr-room="The SF Mint"><time class="event-row__full-date">May 29, 2027</time>
+  <h3 class="event-row__name"><a href="/events/mk">MK @ The SF Mint</a></h3></li>
+"""
+
+
+class MidwayTest(unittest.TestCase):
+    def test_rows_and_rooms_elsewhere(self):
+        s = MidwayScraper(venue("The Midway", "https://themidwaysf.com"))
+        bread, kali = s.parse_events(MIDWAY_PAGE)
+        self.assertEqual(bread.artists, ["Daily Bread"])
+        self.assertEqual((bread.date, bread.time), (date(2027, 2, 26), time(21, 0)))
+        self.assertEqual(bread.cost, "$32.35")
+        self.assertEqual(bread.url, "https://themidwaysf.com/events/daily-bread")
+        self.assertEqual(kali.artists, ["Kali Uchis NYE (at Pier 80 Warehouse)"])
+        self.assertIsNone(kali.cost)
+
+
+class NotAShowTest(unittest.TestCase):
+    def test_placeholders_are_dropped(self):
+        s = PlainScraper(venue())
+        make = lambda t: s.make_event(date(2027, 1, 1), None, [t], "https://x.example")
+        for title in (
+            "Closed for the Holiday",
+            "CLOSED - Merry Christmas",
+            "Closed",
+            "** Private Event **",
+            "strongboi – MOVED TO CASTRO THEATRE",
+            "Two Gallants: Two-Day Pass",
+            "*2-DAY PASS* JONATHAN RICHMAN",
+            "An Evening With They Might Be Giants: 3 Show Ticket",
+        ):
+            self.assertIsNone(make(title), title)
+        for title in ("Closed Casket", "Closed Eye Visuals", "The Moved", "Day Pass"):
+            self.assertIsNotNone(make(title), title)
+
+    def test_one_show_on_sale_twice_is_kept_once(self):
+        s = PlainScraper(venue())
+        make = lambda hour, url: s.make_event(
+            date(2027, 1, 15), time(hour, 30) if hour else None, ["Act"], url
+        )
+        kept = s.dedupe_events(
+            [make(21, "/1"), make(21, "/2"), make(18, "/early"), make(None, "/3")]
+        )
+        self.assertEqual([e.url for e in kept], ["/1", "/early", "/3"])
 
 
 class CafeDuNordTest(unittest.TestCase):

@@ -4,6 +4,7 @@ from .base import BaseScraper, ScrapeError
 from .ticketweb import TicketWebScraper
 from .seetickets import SeeTicketsScraper
 from .jsonld import JsonLdScraper
+from .livenation import LiveNationScraper
 from .dice import DiceScraper
 from .rockhouse import RockhouseScraper
 from .squarespace import SquarespaceScraper
@@ -24,6 +25,7 @@ from .cafe_du_nord import CafeDuNordScraper, SwedishAmericanHallScraper
 from .bill_graham import AnotherPlanetScraper
 from .folsom_1015 import Folsom1015Scraper
 from .dna_lounge import DnaLoungeScraper
+from .midway import MidwayScraper
 from .nineteenhz import NineteenHzScraper
 from .yoshis import YoshisScraper
 from .uc_theatre import UCTheatreScraper
@@ -35,6 +37,7 @@ __all__ = [
     "TicketWebScraper",
     "SeeTicketsScraper",
     "JsonLdScraper",
+    "LiveNationScraper",
     "DiceScraper",
     "RockhouseScraper",
     "SquarespaceScraper",
@@ -54,6 +57,7 @@ __all__ = [
     "AnotherPlanetScraper",
     "Folsom1015Scraper",
     "DnaLoungeScraper",
+    "MidwayScraper",
     "NineteenHzScraper",
     "YoshisScraper",
     "UCTheatreScraper",

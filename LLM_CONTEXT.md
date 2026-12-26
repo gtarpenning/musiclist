@@ -54,6 +54,7 @@ UNIQUE: (venue_id, date, artists, url)
 | `TicketWebScraper` | TicketWeb WP plugin (`div.tw-section`) | follows `a.next.page-numbers`; yearless dates resolved in listing order |
 | `SeeTicketsScraper` | SeeTickets WP plugin | month grids are the full source; list cards add price/support; skips private and cancelled |
 | `JsonLdScraper` | schema.org Event JSON-LD | skips parking/upgrades/cancelled; `location_filter` attribute available |
+| `LiveNationScraper` | Next.js data on `/shows` (JSON-LD fallback), then `/shows/calendar/YYYY-MM` | `/shows` stops at 36 events; month pages are read only when it is full, and one refusal ends them |
 | `DiceScraper` | DICE event-list widget | reads the widget config embedded in the venue page, then pages the same partner API the widget calls |
 | `RockhouseScraper` | Rockhouse Partners WP plugin | |
 | `SquarespaceScraper` | Squarespace events collection | `?format=json`; skips private events, art receptions and book signings; drops a "SATURDAY:" prefix |
@@ -64,15 +65,15 @@ UNIQUE: (venue_id, date, artists, url)
 | `WarMemorialScraper` | sfwarmemorial.org/calendar/ | `for_stage(room_name, genres)`: the page's `var eventsData=[...]`; Davies = "DSH Stage", Herbst = "Herbst Stage" |
 | `VenuePilotScraper` | VenuePilot calendar widget | `for_account(id, support_acts=)`: the widget's public GraphQL query; the account id is in the venue page (`accountIds: [1228]`) |
 
-Venue-specific: Café du Nord / Swedish American Hall (one page, `data-room`), Another Planet (`bill_graham.py`; also the Castro's newer `article.event` build), 1015 Folsom, DNA Lounge (monthly calendar pages), Public Works, Warfield, Regency, Bottom of the Hill, Audio, Gray Area, UC Theatre (Webflow tiles), Yoshi's.
+Venue-specific: Café du Nord / Swedish American Hall (one page, `data-room`), Another Planet (`bill_graham.py`; also the Castro's newer `article.event` build), 1015 Folsom, DNA Lounge (monthly calendar pages), Public Works, Warfield, Regency, Bottom of the Hill, Audio, Gray Area, The Midway (server-rendered rows; SF Mint shows left out, Pier 80 ones marked), UC Theatre (Webflow tiles), Yoshi's.
 
-`nineteenhz.py` reads 19hz.info's Bay Area listing (one volunteer-run page; `NineteenHzScraper.fetch_page` fetches it once per process, shared by every caller). `NineteenHzScraper` gives twelve SF clubs (The Great Northern, Monarch, F8, Underground SF, The Foundry, ...) their dated shows (config `home_url` is what the site links to; a venue named differently on 19hz needs an `ALIASES` entry, e.g. "Underground"). A party listed twice in different words (same night, half the distinctive title words shared) is kept once. `fill_prices()` prices shows our scrapers found without one: same venue (named rooms count), same night (a listing starting before 6am also covers the night before), then a unique best match on distinctive title words, or each side having exactly one show that night. Weekly nights need the title match.
+`nineteenhz.py` reads 19hz.info's Bay Area listing (one volunteer-run page; `NineteenHzScraper.fetch_page` fetches it once per process, shared by every caller). `NineteenHzScraper` gives twelve SF clubs (The Great Northern, Monarch, F8, Underground SF, The Foundry, ...) their dated shows (config `home_url` is what the site links to; a venue named differently on 19hz needs an `ALIASES` entry, e.g. "Underground"). A party listed twice in different words (same night, half the distinctive title words shared) is kept once. `fill_prices()` prices shows our scrapers found without one: same venue (named rooms count), same night (a listing starting before 6am also covers the night before), then a unique best match on distinctive title words, or each side having exactly one show that night. Weekly nights need the title match. `fill_times()` does the same for start times.
 
 ### BaseScraper helpers
 - `scrape()` raises `ScrapeError` on fetch failure; `get_events()` swallows it and returns `[]`
 - `_get()` walks `HEADER_PROFILES` for `FETCH_ROUNDS` rounds with backoff (Cloudflare scores some UAs as bots, intermittently)
 - `fetch_page()` / `fetch_json()` go through the page cache unless `force_refresh`
-- `make_event()` drops incomplete listings and dedupes artists (`dedupe_artists()` also strips "Supporting Talent:" labels and drops a support entry that just restates the headliner)
+- `make_event()` drops incomplete listings and `NOT_A_SHOW` entries (closed, moved to another room, multi-day passes), and dedupes artists (`dedupe_artists()` also strips "Supporting Talent:" labels and drops a support entry that just restates the headliner)
 - Dates: `parse_month_day()` (no year), `parse_date_text()`, `parse_iso_datetime()` (converts to America/Los_Angeles; midnight = no time)
 - **Yearless dates**: use `assign_years_in_order()` for any listing in date order. The first entry is anchored at most 90 days back; later entries only move forward (a step back of more than 45 days is a year wrap). `infer_year()` (7-day grace) is only for isolated dates.
 - Text: `split_lineup()` (keeps "Simon & Garfunkel" and "AC/DC" intact), `parse_time_ampm()`, `extract_price_from_text()`

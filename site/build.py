@@ -38,7 +38,7 @@ ROOT = SITE.parent
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("MUSICLIST_HOME", str(Path.home() / ".musiclist-site"))
 
-from scrapers.nineteenhz import fetch_listings, fill_prices  # noqa: E402
+from scrapers.nineteenhz import fetch_listings, fill_prices, fill_times  # noqa: E402
 from storage import Cache, Database  # noqa: E402
 from utils.parallel import VenueResult, refresh_venue  # noqa: E402
 from venues_config import (
@@ -218,6 +218,11 @@ def export(configs, db: Database, results, listings=(), look_up_genres=False) ->
         missing = sum(1 for e in events if not e.cost)
         log(
             f"19hz.info priced {fill_prices(events, listings)} of {missing} unpriced shows"
+        )
+        untimed = sum(1 for e in events if not e.time)
+        log(f"19hz.info timed {fill_times(events, listings)} of {untimed} shows")
+        events.sort(
+            key=lambda e: (e.date, e.time is None, e.time or datetime.min.time())
         )
 
     counts = {}

@@ -122,7 +122,7 @@ class BottomOfTheHillScraper(BaseScraper):
             band_name = band_elem.get_text().strip()
             if band_name:
                 # Clean up the band name
-                cleaned_name = re.sub(r"\s+", " ", band_name).strip()
+                cleaned_name = re.sub(r"\s+", " ", band_name).strip(" /")
                 if cleaned_name and cleaned_name not in artists:
                     artists.append(cleaned_name)
 

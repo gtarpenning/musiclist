@@ -78,7 +78,9 @@ TITLE_WORDS = re.compile(
 # nights that aren't music ("Thunder Clap: Comedy Show"), so a namesake on Deezer
 # doesn't give them a genre
 NOT_MUSIC = re.compile(
-    r"\b(comedy|comedian|stand-?up|podcast|trivia|karaoke|open mic|burlesque|bingo)\b",
+    r"\b(comedy|comedian|stand-?up|podcast|trivia|karaoke|open mic|burlesque|bingo"
+    r"|sketchfest|storytelling|live read|improv|wrestling|book club|exhibition|lecture"
+    r"|artist talk|screening|space odyssey|rocky horror)\b",
     re.I,
 )
 
